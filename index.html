@@ -12,12 +12,12 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="description" content="Smart home rehabilitation pose coach, safety-guided care chatbot and clinical analytics dashboard for MSA University Faculty of Physical Therapy outpatient clinics." />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Kalam&family=Aref+Ruqaa&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.5/dist/index.global.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
-  <script src="https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js"></script>
+  <!-- Nothing the first screen needs comes from another host: a slow or blocked CDN must never leave the page blank.
+       Fonts load on the side and swap in when they arrive. -->
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Kalam&family=Aref+Ruqaa&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <script defer src="vendor/tailwind.js"></script>
+  <script defer src="vendor/chart.js"></script>
+  <script defer src="vendor/lucide.js"></script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -48,7 +48,7 @@
           <div id="account-slot"></div>
         </div>
       </header>
-      <section id="view-patient" class="page"></section>
+      <section id="view-patient" class="page"><p style="font-size:18px;padding:24px 0">Opening PhysioGuard...</p></section>
       <section id="view-clinician" class="page" hidden></section>
     </main>
   </div>
@@ -65,7 +65,7 @@
   </noscript>
   <!-- Pre-built bundle of js/*.js (classic script) so the app also works when index.html is opened by double-click (file://).
        Edited the source modules? Rebuild with: npm run build -->
-  <script src="js/bundle.js"></script>
+  <script defer src="js/bundle.js"></script>
   <script>
     window.addEventListener('load', function () {
       setTimeout(function () {
@@ -73,7 +73,7 @@
         var box = document.createElement('div');
         box.style.cssText = 'max-width:640px;margin:60px auto;padding:28px;border-radius:18px;background:#fff;border:1px solid #fecaca;font-family:system-ui,sans-serif;color:#0f172a;box-shadow:0 20px 50px -20px rgba(0,0,0,.3)';
         box.innerHTML = '<h2 style="margin:0 0 8px;color:#b91c1c">PhysioGuard could not start</h2>' +
-          '<p style="line-height:1.6">The app script failed to load. Usually this means you are offline (the libraries load from CDNs) or the <code>js/bundle.js</code> file is missing.</p>' +
+          '<p style="line-height:1.6">The app script failed to load. Reload the page. If it happens again, the <code>js/bundle.js</code> or <code>vendor</code> files are missing.</p>' +
           '<p style="line-height:1.6">Try running it from a local server instead. In a terminal inside the app folder:</p>' +
           '<pre style="background:#0F3D35;color:#F5C518;padding:14px;border-radius:12px;font-size:15px">python -m http.server 8000</pre>' +
           '<p style="line-height:1.6">then open <b>http://localhost:8000</b>. Or in VS Code: right-click index.html &rarr; <b>Open with Live Server</b>.</p>';

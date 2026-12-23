@@ -2,7 +2,7 @@
 
 Smart home-rehab pose coach, safety-guided care chatbot and clinical analytics dashboard for the **MSA University Faculty of Physical Therapy outpatient clinics** (CS100x project).
 
-There's nothing to install. `js/bundle.js` is a pre-built copy of the `js/` modules; if you edit any file in `js/`, run `npm run build` (needs Node) to refresh it. It's plain HTML, CSS and ES-module JavaScript, with libraries loaded from CDNs:
+There's nothing to install. `js/bundle.js` is a pre-built copy of the `js/` modules; if you edit any file in `js/`, run `npm run build` (needs Node) to refresh it. It's plain HTML, CSS and ES-module JavaScript, with the libraries served from the `vendor/` folder, so a slow or blocked CDN can't stop the page (fonts load from Google on the side):
 
 | Library | Used for |
 |---|---|

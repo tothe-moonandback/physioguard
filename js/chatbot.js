@@ -1,7 +1,7 @@
 // Safety-Guided AI Rehab Care Assistant: deterministic EN/AR red-flag triage + Gemini + offline clinical engine.
 import { store } from './store.js';
 import { EXERCISES, errorLabel, errorInfo, exerciseParams, targetText } from './exercises.js';
-import { GEMINI_ENDPOINT, DEFAULT_GEMINI_MODEL } from './config.js';
+import { GEMINI_ENDPOINT, DEFAULT_GEMINI_MODEL, PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from './config.js';
 import { isArabic, fmtDate } from './utils.js';
 import { latestSession, errorBreakdown, streak, patientAccuracy } from './analytics.js';
 
@@ -119,6 +119,20 @@ ${buildContext(patient)}`;
 // patients never need their own key. It only exists when the app is served from the deployed site.
 let proxyState = 'unknown'; // unknown | ok | missing
 
+// Netlify serves its own function at /api/gemini. Any other host (GitHub Pages, localhost) uses the
+// same proxy deployed as a Supabase Edge Function, which only accepts calls from the PhysioGuard sites.
+function proxyTarget() {
+  const configured = store.settings.geminiProxy;
+  const onNetlify = location.hostname.endsWith('netlify.app');
+  if (configured === '/api/gemini' && !onNetlify && PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY) {
+    return {
+      url: `${PUBLIC_SUPABASE_URL}/functions/v1/gemini`,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${PUBLIC_SUPABASE_ANON_KEY}`, apikey: PUBLIC_SUPABASE_ANON_KEY },
+    };
+  }
+  return { url: configured, headers: { 'Content-Type': 'application/json' } };
+}
+
 export function proxyAvailable() {
   return location.protocol.startsWith('http') && proxyState !== 'missing' && !!store.settings.geminiProxy;
 }
@@ -151,7 +165,7 @@ async function callGemini(patient, text, history) {
       ],
     };
     const res = useProxy
-      ? await fetch(store.settings.geminiProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, payload }), signal: controller.signal })
+      ? await (() => { const t = proxyTarget(); return fetch(t.url, { method: 'POST', headers: t.headers, body: JSON.stringify({ model, payload }), signal: controller.signal }); })()
       : await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },

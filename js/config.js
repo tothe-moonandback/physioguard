@@ -1,11 +1,17 @@
 // PhysioGuard - central configuration (CDN versions, model paths, storage keys)
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '3.0.1';
 
 export const MEDIAPIPE_VERSION = '1.4.0';
-export const MEDIAPIPE_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
-export const MEDIAPIPE_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
-export const POSE_MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
+const CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+const CDN_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// Served from our own vendor/ folder, so the camera works on networks that block the CDNs.
+// A page opened by double-click (file://) can't import local modules, so only that case uses the CDN.
+const LOCAL = /^https?:$/.test(location.protocol);
+const own = (path) => new URL(path, document.baseURI).href;
+export const MEDIAPIPE_BUNDLE = LOCAL ? own('vendor/vision_bundle.mjs') : CDN_BUNDLE;
+export const MEDIAPIPE_WASM = LOCAL ? own('vendor/wasm') : CDN_WASM;
+export const POSE_MODEL_URL = LOCAL ? own('vendor/pose_landmarker_lite.bin') : CDN_MODEL;
 export const POSE_MODEL_FULL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 

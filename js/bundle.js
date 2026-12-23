@@ -1,10 +1,15 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.0.0";
+  var APP_VERSION = "3.0.1";
   var MEDIAPIPE_VERSION = "1.4.0";
-  var MEDIAPIPE_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
-  var MEDIAPIPE_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
-  var POSE_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
+  var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+  var CDN_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  var LOCAL = /^https?:$/.test(location.protocol);
+  var own = (path) => new URL(path, document.baseURI).href;
+  var MEDIAPIPE_BUNDLE = LOCAL ? own("vendor/vision_bundle.mjs") : CDN_BUNDLE;
+  var MEDIAPIPE_WASM = LOCAL ? own("vendor/wasm") : CDN_WASM;
+  var POSE_MODEL_URL = LOCAL ? own("vendor/pose_landmarker_lite.bin") : CDN_MODEL;
   var POSE_MODEL_FULL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
   var GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
   var DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
@@ -4900,6 +4905,17 @@ CONTEXT (from the clinic database):
 ${buildContext(patient)}`;
   }
   var proxyState = "unknown";
+  function proxyTarget() {
+    const configured = store.settings.geminiProxy;
+    const onNetlify = location.hostname.endsWith("netlify.app");
+    if (configured === "/api/gemini" && !onNetlify && PUBLIC_SUPABASE_URL && PUBLIC_SUPABASE_ANON_KEY) {
+      return {
+        url: `${PUBLIC_SUPABASE_URL}/functions/v1/gemini`,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${PUBLIC_SUPABASE_ANON_KEY}`, apikey: PUBLIC_SUPABASE_ANON_KEY }
+      };
+    }
+    return { url: configured, headers: { "Content-Type": "application/json" } };
+  }
   function proxyAvailable() {
     return location.protocol.startsWith("http") && proxyState !== "missing" && !!store.settings.geminiProxy;
   }
@@ -4926,7 +4942,10 @@ ${buildContext(patient)}`;
           { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" }
         ]
       };
-      const res = useProxy ? await fetch(store.settings.geminiProxy, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, payload }), signal: controller.signal }) : await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
+      const res = useProxy ? await (() => {
+        const t = proxyTarget();
+        return fetch(t.url, { method: "POST", headers: t.headers, body: JSON.stringify({ model, payload }), signal: controller.signal });
+      })() : await fetch(`${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(payload),
@@ -9053,7 +9072,7 @@ Anything medical or program changes go through ${clin}.`
     const fe = Math.abs(norm2(gon.f - truth.fixed));
     const me = Math.abs(norm2(gon.m - truth.moving));
     const swapped = fe > 20 && me > 20 && Math.abs(norm2(gon.f - truth.moving)) < 12 && Math.abs(norm2(gon.m - truth.fixed)) < 12;
-    const own = Math.round(j.read(Math.abs(norm2(gon.m - gon.f))));
+    const own2 = Math.round(j.read(Math.abs(norm2(gon.m - gon.f))));
     const has = reading !== null && reading !== void 0 && Number.isFinite(reading);
     const err = has ? Math.abs(reading - truth.reading) : null;
     const trueFinding = truth.reading < j.limitedBelow ? "limited" : "normal";
@@ -9062,11 +9081,11 @@ Anything medical or program changes go through ${clin}.`
       { k: "Axis", max: 2, got: off <= 0.05 ? 2 : off <= 0.1 ? 1 : 0, note: off <= 0.05 ? "On the joint." : `${off > 0.3 ? "Not on the joint yet." : `About ${Math.max(1, Math.round(off * 100))} cm off.`} It goes on the ${j.tips[0]}.` },
       { k: "Fixed arm", max: 1, got: fe <= 7 ? 1 : 0, note: fe <= 7 ? "Lined up." : swapped ? "You swapped the two arms. The fixed arm stays with the part that does not move." : `${Math.round(fe)}\xB0 out. It runs ${j.tips[1]}.` },
       { k: "Moving arm", max: 1, got: me <= 7 ? 1 : 0, note: me <= 7 ? "Lined up." : swapped ? "Swapped with the fixed arm." : `${Math.round(me)}\xB0 out. It runs ${j.tips[2]}.` },
-      { k: "Reading", max: 2, got: !has ? 0 : err <= 5 ? 2 : err <= 10 ? 1 : 0, note: !has ? "No reading written." : err <= 5 ? `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0.` : Math.abs(reading - own) > 6 ? `You wrote ${reading}\xB0, but your own goniometer shows ${own}\xB0. Correct reading: ${truth.reading}\xB0. Count from neutral, not from the raw dial.` : `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0. The placement moved your number.` },
+      { k: "Reading", max: 2, got: !has ? 0 : err <= 5 ? 2 : err <= 10 ? 1 : 0, note: !has ? "No reading written." : err <= 5 ? `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0.` : Math.abs(reading - own2) > 6 ? `You wrote ${reading}\xB0, but your own goniometer shows ${own2}\xB0. Correct reading: ${truth.reading}\xB0. Count from neutral, not from the raw dial.` : `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0. The placement moved your number.` },
       { k: "What it means", max: 1, got: finding === trueFinding ? 1 : 0, note: `${truth.reading}\xB0 ${trueFinding === "limited" ? "is limited" : "is a working full range"}. Textbook full range is about ${j.normal}\xB0.` },
       { k: "Next step", max: 2, got: next === kase.next.correct ? 2 : 0, note: kase.next.why }
     ];
-    return { items, score: items.reduce((a, i) => a + i.got, 0), own };
+    return { items, score: items.reduce((a, i) => a + i.got, 0), own: own2 };
   }
   var st = null;
   var student3 = "";

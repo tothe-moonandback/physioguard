@@ -5,7 +5,7 @@ import { store } from './store.js';
 import { buildBody, projectToImage } from './figure.js';
 import { personSvg, fitPoses } from './person.js';
 import { unpackPose, packPose } from './capture.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons, toast, downloadFile, toCsv, fmtDateTime, scrollToTop } from './utils.js';
 
 const W = 640; const H = 560;
@@ -312,6 +312,7 @@ function bindGonio(svg) {
 }
 
 function setupCamera(body, c, j) {
+  preloadPose();
   const video = body.querySelector('video'); const canvas = body.querySelector('canvas'); const chip = body.querySelector('[data-chip]');
   let raf = 0; let stopped = false; let lastT = -1; let img = null; let timer = null;
   live = { stop: () => { stopped = true; cancelAnimationFrame(raf); clearInterval(timer); stopCamera(video); } };
@@ -329,10 +330,9 @@ function setupCamera(body, c, j) {
   };
   body.querySelector('[data-cam]').addEventListener('click', async (e) => {
     const err = body.querySelector('[data-err]');
-    e.currentTarget.disabled = true; err.textContent = 'Loading the pose model. The first time takes a few seconds.';
+    e.currentTarget.disabled = true; err.textContent = '';
     try {
-      await loadPoseLandmarker(() => {}); if (stopped) return;
-      await startCamera(video); if (stopped) { stopCamera(video); return; }
+      if (!(await openCamera(video, (t) => { err.textContent = t; })) || stopped) return;
     } catch (ex) { err.textContent = ex.message; body.querySelector('[data-cam]').disabled = false; return; }
     body.querySelector('[data-ov]').hidden = true; body.querySelector('[data-fz]').hidden = false;
     canvas.width = video.videoWidth; canvas.height = video.videoHeight;

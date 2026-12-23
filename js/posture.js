@@ -4,7 +4,7 @@ import { store } from './store.js';
 import { SKELETON } from './biomech.js';
 import { buildBody, projectToImage } from './figure.js';
 import { paintPerson } from './person.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons, fmtDateTime, toast } from './utils.js';
 
 const SCAN_SEC = 8;
@@ -85,6 +85,7 @@ export function renderPosture(host, patient) {
       </div>
     </div>`;
   refreshIcons(host);
+  preloadPose();
   const video = host.querySelector('video');
   const canvas = host.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -152,11 +153,12 @@ export function renderPosture(host, patient) {
 
   host.querySelector('[data-live]').addEventListener('click', async () => {
     try {
-      ov.innerHTML = '<div><div class="loader"></div><div>Loading the pose model…</div></div>';
-      await loadPoseLandmarker(() => {});
-      await startCamera(video);
+      ov.innerHTML = '<div><div class="loader"></div><div data-load>Opening the camera</div></div>';
+      const say = ov.querySelector('[data-load]');
+      if (!(await openCamera(video, (t) => { say.textContent = t; })) || stopped) return;
       run('live');
     } catch (err) {
+      if (stopped) return;
       renderPosture(host, patient);
       const e = host.querySelector('[data-err]');
       if (e) e.textContent = err.message;

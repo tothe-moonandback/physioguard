@@ -5,7 +5,7 @@ import { measure, SKELETON, BODY_JOINTS } from './biomech.js';
 import { ROM_TESTS } from './clinical.js';
 import { exercisePose, projectToImage, VIEW_YAW } from './figure.js';
 import { paintPerson } from './person.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons } from './utils.js';
 
 const ease = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
@@ -74,6 +74,7 @@ export class RomCapture {
           </div>
         </div>
       </div>`;
+    preloadPose();
     this.video = this.host.querySelector('video');
     this.canvas = this.host.querySelector('canvas');
     this.ctx = this.canvas.getContext('2d');
@@ -104,13 +105,14 @@ export class RomCapture {
 
   async startLive() {
     const errEl = this.host.querySelector('[data-err]');
-    this.setOverlay('<div><div class="loader"></div><div>Loading the pose model…</div></div>');
+    this.setOverlay('<div><div class="loader"></div><div data-load>Opening the camera</div></div>');
+    const say = this.host.querySelector('[data-load]');
     try {
-      await loadPoseLandmarker(() => {});
-      await startCamera(this.video);
+      if (!(await openCamera(this.video, (t) => { say.textContent = t; })) || this.destroyed) return;
       this.mode = 'live';
       this.begin();
     } catch (err) {
+      if (this.destroyed) return;
       this.render();
       const e = this.host.querySelector('[data-err]');
       if (e) e.textContent = err.message;

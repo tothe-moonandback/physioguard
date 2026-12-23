@@ -5,7 +5,7 @@ import { EXERCISES } from './exercises.js';
 import { measure, SKELETON, LM } from './biomech.js';
 import { exercisePose, projectToImage } from './figure.js';
 import { paintPerson } from './person.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons, toast, downloadFile, fmtDateTime, mulberry32 } from './utils.js';
 
 // Clinical convention: 0° is the anatomical neutral position.
@@ -148,6 +148,7 @@ export function renderLab(body) {
 }
 
 function setupLive(body, canvas, ctx) {
+  preloadPose();
   const video = body.querySelector('video');
   let raf = 0;
   let lastT = -1;
@@ -155,8 +156,9 @@ function setupLive(body, canvas, ctx) {
   live = { stop: () => { cancelAnimationFrame(raf); stopCamera(video); } };
   body.querySelector('[data-cam]').addEventListener('click', async () => {
     try {
-      await loadPoseLandmarker(() => {});
-      await startCamera(video);
+      const btn = body.querySelector('[data-cam]');
+      btn.disabled = true;
+      if (!(await openCamera(video, (t) => { btn.textContent = t; }))) return;
       body.querySelector('[data-ov]').hidden = true;
       body.querySelector('[data-freeze]').disabled = false;
       canvas.width = video.videoWidth || canvas.width; canvas.height = video.videoHeight || canvas.height;

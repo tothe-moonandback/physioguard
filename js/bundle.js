@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.1.2";
+  var APP_VERSION = "3.1.3";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -9,6 +9,7 @@
   var own = (path) => new URL(path, document.baseURI).href;
   var MEDIAPIPE_BUNDLE = LOCAL ? own("vendor/vision_bundle.mjs") : CDN_BUNDLE;
   var MEDIAPIPE_WASM = LOCAL ? own("vendor/wasm") : CDN_WASM;
+  var MEDIAPIPE_WASM_PACKED = LOCAL ? own("vendor/wasm/vision_wasm.gz.bin") : null;
   var POSE_MODEL_URL = LOCAL ? own("vendor/pose_landmarker_lite.bin") : CDN_MODEL;
   var POSE_MODEL_FULL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
   var GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -1487,27 +1488,103 @@
   var landmarker = null;
   var loadingPromise = null;
   var loadedModel = null;
-  function poseStatus() {
-    return { loaded: !!landmarker, loading: !!loadingPromise && !landmarker, model: loadedModel };
+  var FILE_CACHE = "pg-camera-1";
+  var SIZES = { engine: 4174199, model: 5777746 };
+  var got = { engine: 0, model: 0 };
+  var files = {};
+  var report = () => {
+  };
+  function percent() {
+    return Math.min(99, Math.round(100 * (got.engine + got.model) / (SIZES.engine + SIZES.model)));
+  }
+  async function download(url, part) {
+    const cache2 = await (window.caches ? caches.open(FILE_CACHE).catch(() => null) : null);
+    const saved = cache2 && await cache2.match(url).catch(() => null);
+    if (saved) {
+      got[part] = SIZES[part];
+      return new Uint8Array(await saved.arrayBuffer());
+    }
+    const stop = new AbortController();
+    let timer;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), 25e3);
+    };
+    try {
+      alive();
+      const res = await fetch(url, { signal: stop.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const chunks = [];
+      got[part] = 0;
+      if (res.body?.getReader) {
+        const reader = res.body.getReader();
+        for (; ; ) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          alive();
+          chunks.push(value);
+          got[part] += value.length;
+          report("model", `Getting the camera coach ready, ${percent()}%`);
+        }
+      } else chunks.push(new Uint8Array(await res.arrayBuffer()));
+      const blob = new Blob(chunks);
+      if (cache2) cache2.put(url, new Response(blob)).catch(() => {
+      });
+      return new Uint8Array(await blob.arrayBuffer());
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function file(part, url) {
+    if (!files[part]) files[part] = download(url, part).catch((err) => {
+      delete files[part];
+      got[part] = 0;
+      throw err;
+    });
+    return files[part];
+  }
+  async function unpack(bytes) {
+    if (bytes[0] !== 31 || bytes[1] !== 139) return bytes;
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  }
+  var packedOk = () => !!MEDIAPIPE_WASM_PACKED && typeof DecompressionStream === "function";
+  function preloadPose() {
+    if (landmarker || loadingPromise || !packedOk() || navigator.connection?.saveData) return;
+    file("engine", MEDIAPIPE_WASM_PACKED).catch(() => {
+    });
+    if (store.settings.poseModel !== "full") file("model", POSE_MODEL_URL).catch(() => {
+    });
   }
   async function loadPoseLandmarker(onProgress = () => {
   }) {
     const wanted = store.settings.poseModel === "full" ? "full" : "lite";
     if (landmarker && loadedModel === wanted) return landmarker;
+    report = onProgress;
     if (loadingPromise) return loadingPromise;
     loadingPromise = (async () => {
+      let engineUrl = null;
       try {
-        onProgress("runtime", "Downloading MediaPipe vision runtime\u2026");
-        if (!visionModule) visionModule = await import(
-          /* webpackIgnore: true */
-          MEDIAPIPE_BUNDLE
-        );
+        report("runtime", "Getting the camera coach ready");
+        const base = { modelAssetPath: wanted === "full" ? POSE_MODEL_FULL_URL : POSE_MODEL_URL };
+        const packed = packedOk();
+        const [mod, engine, model] = await Promise.all([
+          visionModule || import(
+            /* webpackIgnore: true */
+            MEDIAPIPE_BUNDLE
+          ),
+          packed ? file("engine", MEDIAPIPE_WASM_PACKED).then(unpack) : null,
+          packed && wanted === "lite" ? file("model", POSE_MODEL_URL) : null
+        ]);
+        visionModule = mod;
         const { FilesetResolver, PoseLandmarker } = visionModule;
-        onProgress("wasm", "Initialising WebAssembly engine\u2026");
         const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
-        const modelAssetPath = wanted === "full" ? POSE_MODEL_FULL_URL : POSE_MODEL_URL;
+        if (engine) {
+          engineUrl = URL.createObjectURL(new Blob([engine], { type: "application/wasm" }));
+          fileset.wasmBinaryPath = engineUrl;
+        }
         const opts2 = (delegate) => ({
-          baseOptions: { modelAssetPath, delegate },
+          // the buffer is copied because the engine may take it over, and a retry needs it again
+          baseOptions: { ...model ? { modelAssetBuffer: model.slice() } : base, delegate },
           runningMode: "VIDEO",
           numPoses: 1,
           minPoseDetectionConfidence: 0.5,
@@ -1522,25 +1599,57 @@
           }
           landmarker = null;
         }
-        onProgress("model", `Loading 33-landmark pose model (${wanted}, GPU)\u2026`);
+        report("start", "Starting the camera coach");
         try {
           landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("GPU"));
         } catch (gpuErr) {
           console.warn("GPU delegate failed, falling back to CPU", gpuErr);
-          onProgress("model", "GPU unavailable, loading CPU model\u2026");
           landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("CPU"));
         }
         loadedModel = wanted;
-        onProgress("ready", "Pose model ready");
+        files.engine = null;
+        files.model = null;
+        report("ready", "Ready");
         return landmarker;
       } catch (err) {
         landmarker = null;
-        throw new Error(`Could not load the MediaPipe pose model. Check your internet connection (CDN + Google storage). Details: ${err.message || err}`);
+        const slow = err?.name === "AbortError" || /fetch|network|HTTP/i.test(err?.message || "");
+        throw new Error(slow ? "The camera coach did not finish downloading. Check your internet and press the button again." : `The camera coach could not start on this browser. Details: ${err.message || err}`);
       } finally {
+        if (engineUrl) URL.revokeObjectURL(engineUrl);
         loadingPromise = null;
       }
     })();
     return loadingPromise;
+  }
+  async function openCamera(video, onStatus = () => {
+  }) {
+    const here = () => video.isConnected;
+    preloadPose();
+    onStatus("Opening the camera. Allow it if your browser asks.");
+    await startCamera(video);
+    if (!here()) {
+      stopCamera(video);
+      return false;
+    }
+    const stage = video.closest(".stage");
+    stage?.classList.add("cam-loading");
+    try {
+      if (!landmarker) onStatus("Getting the camera coach ready");
+      await loadPoseLandmarker((_, text) => {
+        if (here()) onStatus(text);
+      });
+      if (!here() || !video.srcObject) {
+        stopCamera(video);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      stopCamera(video);
+      throw err;
+    } finally {
+      stage?.classList.remove("cam-loading");
+    }
   }
   function detect(video, ts) {
     if (!landmarker) return null;
@@ -1566,14 +1675,28 @@
       if (name === "NotReadableError") throw new Error("The webcam is busy in another app (Zoom/Teams?). Close it and try again.");
       throw new Error(`Camera error: ${err.message || name}`);
     }
-    video.srcObject = stream;
     video.muted = true;
     video.playsInline = true;
-    await new Promise((resolve) => {
-      if (video.readyState >= 2) resolve();
-      else video.onloadeddata = () => resolve();
+    video.autoplay = true;
+    video.srcObject = stream;
+    video.play().catch(() => {
     });
-    await video.play();
+    try {
+      await new Promise((resolve, reject) => {
+        const t0 = Date.now();
+        const look = () => {
+          if (video.srcObject !== stream) resolve();
+          else if (video.readyState >= 2 && video.videoWidth) resolve();
+          else if (Date.now() - t0 > 12e3) reject(new Error("The camera opened but sent no picture. Close other apps that use it, then try again."));
+          else setTimeout(look, 60);
+        };
+        look();
+      });
+    } catch (err) {
+      stream.getTracks().forEach((t) => t.stop());
+      video.srcObject = null;
+      throw err;
+    }
     return stream;
   }
   function stopCamera(video) {
@@ -1865,7 +1988,7 @@
     if (some.length) return `Mostly even. Keep an eye on: ${join(some)}.`;
     return "You stand evenly. Nothing stands out.";
   }
-  function report(rec, prev) {
+  function report2(rec, prev) {
     const values = allValues(rec);
     const before = prev ? allValues(prev) : {};
     const word = { ok: "Even", watch: "Slight", show: "Show your PT" };
@@ -1904,7 +2027,7 @@
         <button class="btn btn-primary" data-new>${icon("scan-line")} New scan</button>
         ${!rec.side ? `<button class="btn btn-ghost" data-side>${icon("user-round")} Add the side view</button>` : ""}
         ${hist.length > 1 ? `<label class="scan-pick">Show <select class="select" data-pick>${hist.slice().reverse().map((h) => `<option value="${h.id}" ${h === rec ? "selected" : ""}>${fmtDateTime(h.date)}</option>`).join("")}</select></label>` : ""}
-      </div>${report(rec, prev)}` : ""}</div>`;
+      </div>${report2(rec, prev)}` : ""}</div>`;
     refreshIcons(host2);
     const area = host2.querySelector("[data-live-area]");
     const start = (view2, base = null) => {
@@ -1948,6 +2071,7 @@
       </div></div>
     </div>`;
     refreshIcons(area);
+    preloadPose();
     const video = area.querySelector("video");
     const canvas = area.querySelector("canvas");
     const ctx = canvas.getContext("2d");
@@ -2062,16 +2186,11 @@
       const err = area.querySelector("[data-err]");
       const btn = area.querySelector("[data-live]");
       btn.disabled = true;
-      err.textContent = "Loading the pose model. The first time takes a few seconds.";
+      err.textContent = "";
       try {
-        await loadPoseLandmarker(() => {
-        });
-        if (stopped) return;
-        await startCamera(video);
-        if (stopped) {
-          stopCamera(video);
-          return;
-        }
+        if (!await openCamera(video, (t) => {
+          err.textContent = t;
+        }) || stopped) return;
         run2("live");
       } catch (e) {
         btn.disabled = false;
@@ -4056,20 +4175,14 @@
       this.sim.clear();
       this.mode = "loading";
       this.setModeChip();
-      this.setOverlay(`<div class="loader"></div><div class="text-white font-bold text-lg" data-load-msg>Requesting camera\u2026</div><p class="text-sm opacity-75 mt-2">First load downloads ~6 MB (WASM runtime + pose model). It's cached afterwards.</p>`);
+      this.setOverlay(`<div class="loader"></div><div class="text-white font-bold text-lg" data-load-msg>Opening the camera</div><p class="text-sm opacity-75 mt-2">The first time downloads about 10 MB. After that it opens fast.</p>`);
       const msg = (t) => {
         const m = this.el.querySelector("[data-load-msg]");
         if (m) m.textContent = t;
       };
       try {
-        await startCamera(this.video);
-        if (this.destroyed) {
-          stopCamera(this.video);
-          return;
-        }
-        msg(poseStatus().loaded ? "Pose model ready" : "Loading AI pose model\u2026");
-        await loadPoseLandmarker((stage, detail) => msg(detail));
-        if (this.destroyed) return;
+        this.video.style.visibility = "visible";
+        if (!await openCamera(this.video, msg) || this.destroyed) return;
         this.canvas.width = this.video.videoWidth || 1280;
         this.canvas.height = this.video.videoHeight || 720;
         this.video.style.visibility = "visible";
@@ -5755,6 +5868,7 @@ Anything medical or program changes go through ${clin}.`
           </div>
         </div>
       </div>`;
+      preloadPose();
       this.video = this.host.querySelector("video");
       this.canvas = this.host.querySelector("canvas");
       this.ctx = this.canvas.getContext("2d");
@@ -5789,14 +5903,16 @@ Anything medical or program changes go through ${clin}.`
     }
     async startLive() {
       const errEl = this.host.querySelector("[data-err]");
-      this.setOverlay('<div><div class="loader"></div><div>Loading the pose model\u2026</div></div>');
+      this.setOverlay('<div><div class="loader"></div><div data-load>Opening the camera</div></div>');
+      const say = this.host.querySelector("[data-load]");
       try {
-        await loadPoseLandmarker(() => {
-        });
-        await startCamera(this.video);
+        if (!await openCamera(this.video, (t) => {
+          say.textContent = t;
+        }) || this.destroyed) return;
         this.mode = "live";
         this.begin();
       } catch (err) {
+        if (this.destroyed) return;
         this.render();
         const e = this.host.querySelector("[data-err]");
         if (e) e.textContent = err.message;
@@ -7079,7 +7195,7 @@ Anything medical or program changes go through ${clin}.`
       d.setDate(d.getDate() - i);
       cal.push({ k: dayKey(d), on: active2.has(dayKey(d)), today: i === 0, label: d.toLocaleDateString(void 0, { weekday: "short", day: "numeric", month: "short" }) });
     }
-    const got = r.badges.filter((b) => b.got).length;
+    const got2 = r.badges.filter((b) => b.got).length;
     const C = 2 * Math.PI * 52;
     const band = bandOf(r.level);
     host2.innerHTML = `
@@ -7105,7 +7221,7 @@ Anything medical or program changes go through ${clin}.`
       <h3 class="card-title mb-3">${icon("calendar-days")} Last 4 weeks</h3>
       <div class="rw-cal">${cal.map((c) => `<i class="${c.on ? "on" : ""} ${c.today ? "today" : ""}" title="${escapeHtml(c.label)}${c.on ? ": exercised" : ""}"></i>`).join("")}</div>
     </div>
-    <div class="flex items-end justify-between mt-6 mb-3"><h3 class="card-title">${icon("award")} Badges</h3><span class="text-sm muted">${got} of ${r.badges.length} earned</span></div>
+    <div class="flex items-end justify-between mt-6 mb-3"><h3 class="card-title">${icon("award")} Badges</h3><span class="text-sm muted">${got2} of ${r.badges.length} earned</span></div>
     <div class="badge-grid">
       ${r.badges.map((b) => `<div class="rw-badge ${b.got ? "got" : ""}"><span class="rw-badge-ic">${icon(b.got ? b.icon : "lock")}</span><div><div class="font-semibold">${escapeHtml(b.name)}</div><div class="text-sm muted">${escapeHtml(b.desc)}</div></div></div>`).join("")}
     </div>`;
@@ -7186,6 +7302,7 @@ Anything medical or program changes go through ${clin}.`
       </div>
     </div>`;
     refreshIcons(host2);
+    preloadPose();
     const video = host2.querySelector("video");
     const canvas = host2.querySelector("canvas");
     const ctx = canvas.getContext("2d");
@@ -7274,12 +7391,14 @@ Anything medical or program changes go through ${clin}.`
     };
     host2.querySelector("[data-live]").addEventListener("click", async () => {
       try {
-        ov.innerHTML = '<div><div class="loader"></div><div>Loading the pose model\u2026</div></div>';
-        await loadPoseLandmarker(() => {
-        });
-        await startCamera(video);
+        ov.innerHTML = '<div><div class="loader"></div><div data-load>Opening the camera</div></div>';
+        const say = ov.querySelector("[data-load]");
+        if (!await openCamera(video, (t) => {
+          say.textContent = t;
+        }) || stopped) return;
         run2("live");
       } catch (err) {
+        if (stopped) return;
         renderPosture(host2, patient);
         const e = host2.querySelector("[data-err]");
         if (e) e.textContent = err.message;
@@ -8777,6 +8896,7 @@ Anything medical or program changes go through ${clin}.`
     });
   }
   function setupLive(body, canvas, ctx) {
+    preloadPose();
     const video = body.querySelector("video");
     let raf = 0;
     let lastT = -1;
@@ -8787,9 +8907,11 @@ Anything medical or program changes go through ${clin}.`
     } };
     body.querySelector("[data-cam]").addEventListener("click", async () => {
       try {
-        await loadPoseLandmarker(() => {
-        });
-        await startCamera(video);
+        const btn = body.querySelector("[data-cam]");
+        btn.disabled = true;
+        if (!await openCamera(video, (t) => {
+          btn.textContent = t;
+        })) return;
         body.querySelector("[data-ov]").hidden = true;
         body.querySelector("[data-freeze]").disabled = false;
         canvas.width = video.videoWidth || canvas.width;
@@ -9229,8 +9351,8 @@ Anything medical or program changes go through ${clin}.`
     });
     const weak = (rs) => {
       const lost = {};
-      rs.forEach((r) => (r.items || []).forEach(([k, got, max]) => {
-        lost[k] = (lost[k] || 0) + (max - got) / max;
+      rs.forEach((r) => (r.items || []).forEach(([k, got2, max]) => {
+        lost[k] = (lost[k] || 0) + (max - got2) / max;
       }));
       const top = Object.entries(lost).sort((a, b) => b[1] - a[1])[0];
       return top && top[1] > 0 ? top[0] : "Nothing yet";
@@ -9502,6 +9624,7 @@ Anything medical or program changes go through ${clin}.`
     });
   }
   function setupCamera(body, c, j) {
+    preloadPose();
     const video = body.querySelector("video");
     const canvas = body.querySelector("canvas");
     const chip = body.querySelector("[data-chip]");
@@ -9531,16 +9654,11 @@ Anything medical or program changes go through ${clin}.`
     body.querySelector("[data-cam]").addEventListener("click", async (e) => {
       const err = body.querySelector("[data-err]");
       e.currentTarget.disabled = true;
-      err.textContent = "Loading the pose model. The first time takes a few seconds.";
+      err.textContent = "";
       try {
-        await loadPoseLandmarker(() => {
-        });
-        if (stopped) return;
-        await startCamera(video);
-        if (stopped) {
-          stopCamera(video);
-          return;
-        }
+        if (!await openCamera(video, (t) => {
+          err.textContent = t;
+        }) || stopped) return;
       } catch (ex) {
         err.textContent = ex.message;
         body.querySelector("[data-cam]").disabled = false;
@@ -10588,10 +10706,10 @@ Anything medical or program changes go through ${clin}.`
       downloadFile(`physioguard_backup_${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`, JSON.stringify(store.state, null, 2), "application/json");
     });
     body.querySelector("[data-import-json]").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+      const file2 = e.target.files[0];
+      if (!file2) return;
       try {
-        const data = JSON.parse(await file.text());
+        const data = JSON.parse(await file2.text());
         if (!Array.isArray(data.patients) || !Array.isArray(data.sessions)) throw new Error("Not a PhysioGuard backup file");
         ["painLogs", "alerts", "evalPose", "evalChat"].forEach((k) => {
           if (!Array.isArray(data[k])) data[k] = [];

@@ -5,7 +5,7 @@ import { measure, SKELETON, BODY_JOINTS } from './biomech.js';
 import { RepEngine, STATES, STATE_LABELS } from './engine.js';
 import { SimRunner, planRep, imageFromWorld } from './sim.js';
 import { exercisePose, projectToImage, VIEW_YAW } from './figure.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera, poseStatus } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { voice } from './voice.js';
 import { escapeHtml, icon, refreshIcons, openModal, toast, confirmDialog, fmtDuration, clamp } from './utils.js';
 import { celebrate } from './confetti.js';
@@ -409,14 +409,11 @@ export class WorkoutFlow {
     this.sim.clear();
     this.mode = 'loading';
     this.setModeChip();
-    this.setOverlay(`<div class="loader"></div><div class="text-white font-bold text-lg" data-load-msg>Requesting camera…</div><p class="text-sm opacity-75 mt-2">First load downloads ~6 MB (WASM runtime + pose model). It's cached afterwards.</p>`);
+    this.setOverlay(`<div class="loader"></div><div class="text-white font-bold text-lg" data-load-msg>Opening the camera</div><p class="text-sm opacity-75 mt-2">The first time downloads about 10 MB. After that it opens fast.</p>`);
     const msg = (t) => { const m = this.el.querySelector('[data-load-msg]'); if (m) m.textContent = t; };
     try {
-      await startCamera(this.video);
-      if (this.destroyed) { stopCamera(this.video); return; }
-      msg(poseStatus().loaded ? 'Pose model ready' : 'Loading AI pose model…');
-      await loadPoseLandmarker((stage, detail) => msg(detail));
-      if (this.destroyed) return;
+      this.video.style.visibility = 'visible';
+      if (!(await openCamera(this.video, msg)) || this.destroyed) return;
       this.canvas.width = this.video.videoWidth || 1280;
       this.canvas.height = this.video.videoHeight || 720;
       this.video.style.visibility = 'visible';

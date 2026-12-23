@@ -1,5 +1,5 @@
 // PhysioGuard - central configuration (CDN versions, model paths, storage keys)
-export const APP_VERSION = '3.1.2';
+export const APP_VERSION = '3.1.3';
 
 export const MEDIAPIPE_VERSION = '1.4.0';
 const CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
@@ -11,6 +11,8 @@ const LOCAL = /^https?:$/.test(location.protocol);
 const own = (path) => new URL(path, document.baseURI).href;
 export const MEDIAPIPE_BUNDLE = LOCAL ? own('vendor/vision_bundle.mjs') : CDN_BUNDLE;
 export const MEDIAPIPE_WASM = LOCAL ? own('vendor/wasm') : CDN_WASM;
+// The same engine file, gzipped: 4 MB instead of 15.
+export const MEDIAPIPE_WASM_PACKED = LOCAL ? own('vendor/wasm/vision_wasm.gz.bin') : null;
 export const POSE_MODEL_URL = LOCAL ? own('vendor/pose_landmarker_lite.bin') : CDN_MODEL;
 export const POSE_MODEL_FULL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';

@@ -319,6 +319,9 @@ a { color: var(--blue-ink); }
 .stage canvas.overlay { pointer-events: none; }
 .stage-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px); background-size: 40px 40px; }
 .stage-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #D6E5DF; padding: 24px; background: rgba(10, 43, 37, .95); z-index: 3; }
+/* the picture shows as soon as the camera opens, while the pose model is still loading */
+.cam-loading .stage-overlay { background: rgba(10, 43, 37, .74); }
+.cam-loading .stage-overlay :is(button:not([data-cam]), .check) { visibility: hidden; }
 .stage-hud { position: absolute; left: 14px; right: 14px; top: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 2; pointer-events: none; }
 .hud-chip { background: rgba(10, 43, 37, .78); color: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
 .counter-hud { display: flex; gap: 6px; }

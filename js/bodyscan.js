@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { SKELETON } from './biomech.js';
 import { buildBody, projectToImage } from './figure.js';
-import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
+import { openCamera, preloadPose, detect, stopCamera } from './pose.js';
 import { personSvg, paintPerson, fitPoses } from './person.js';
 import { packPose, unpackPose, grabPhoto, savePhoto, loadPhoto } from './capture.js';
 import { voice } from './voice.js';
@@ -274,6 +274,7 @@ function mountStage(area, host, patient, view, base) {
       </div></div>
     </div>`;
   refreshIcons(area);
+  preloadPose();
   const video = area.querySelector('video');
   const canvas = area.querySelector('canvas');
   const ctx = canvas.getContext('2d');
@@ -348,12 +349,9 @@ function mountStage(area, host, patient, view, base) {
   area.querySelector('[data-live]').addEventListener('click', async () => {
     const err = area.querySelector('[data-err]');
     const btn = area.querySelector('[data-live]');
-    btn.disabled = true; err.textContent = 'Loading the pose model. The first time takes a few seconds.';
+    btn.disabled = true; err.textContent = '';
     try {
-      await loadPoseLandmarker(() => {});
-      if (stopped) return;
-      await startCamera(video);
-      if (stopped) { stopCamera(video); return; }
+      if (!(await openCamera(video, (t) => { err.textContent = t; })) || stopped) return;
       run('live');
     } catch (e) { btn.disabled = false; err.textContent = e.message; }
   });

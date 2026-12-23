@@ -1,0 +1,6 @@
+# Static site + one serverless function. Set GEMINI_API_KEY in Netlify: Site configuration > Environment variables.
+[build]
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"

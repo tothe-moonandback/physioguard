@@ -1,0 +1,10 @@
+{
+  "name": "physioguard",
+  "version": "2.2.0",
+  "private": true,
+  "description": "PhysioGuard - MSA PT home rehab pose coach, safety chatbot and clinician dashboard (CS100x)",
+  "scripts": {
+    "build": "npx -y esbuild@0.24.2 js/app.js --bundle --format=iife --target=es2020 --outfile=js/bundle.js",
+    "start": "python -m http.server 8000"
+  }
+}

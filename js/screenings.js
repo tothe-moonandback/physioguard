@@ -90,7 +90,7 @@ function assign(screeningId) {
   body.innerHTML = `
     <p class="mt-0">${escapeHtml(p.name)} will see your name in their app, and their alerts and check-ins come to you.</p>
     <div class="grid gap-3 md:grid-cols-2">
-      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Mariam El-Sayed" /></div>
+      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Nour El-Sayed" /></div>
       <div class="field"><label class="label">Role</label><input class="input" data-r placeholder="e.g. PT Intern, Level 4" /></div>
     </div>`;
   const footer = document.createElement('div');

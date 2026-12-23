@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.1.0";
+  var APP_VERSION = "3.1.1";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -2323,12 +2323,12 @@
     {
       id: "pt_omar",
       code: "MSA-7K2Q",
-      name: "Mariam Khaled",
+      name: "Adham",
       age: 34,
-      sex: "Female",
+      sex: "Male",
       condition: "Right rotator cuff tendinopathy (post-subacromial decompression, week 6)",
       side: "right",
-      clinician: "Mariam El-Sayed",
+      clinician: "Nour El-Sayed",
       clinicianRole: "PT Intern, Level 4",
       avatarColor: "var(--cobalt)",
       attendance: 0.86,
@@ -2352,12 +2352,12 @@
     {
       id: "pt_salma",
       code: "MSA-4SH9",
-      name: "Mariam Hassan",
+      name: "Salma",
       age: 52,
       sex: "Female",
       condition: "Left knee osteoarthritis (Kellgren-Lawrence grade II), quadriceps weakness",
       side: "left",
-      clinician: "Mariam Mostafa",
+      clinician: "Karim Mostafa",
       clinicianRole: "PT Intern, Level 4",
       avatarColor: "#6A4BC4",
       attendance: 0.72,
@@ -2379,12 +2379,12 @@
     {
       id: "pt_youssef",
       code: "MSA-Y3A8",
-      name: "Mariam Adel",
+      name: "Youssef",
       age: 61,
-      sex: "Female",
+      sex: "Male",
       condition: "Right elbow stiffness after distal humerus fracture (4 weeks post cast removal)",
       side: "right",
-      clinician: "Mariam Farouk",
+      clinician: "Hana Farouk",
       clinicianRole: "PT Intern, Level 3",
       avatarColor: "#B26A00",
       attendance: 0.8,
@@ -2495,7 +2495,7 @@
               status: "reviewed",
               reviewedAt: new Date(date.getTime() + 5 * 36e5).toISOString(),
               reviewNote: "Called patient. Reduced range to 70\xB0 for 2 days, pain settled. Resume full ROM.",
-              reviewer: "Mariam El-Sayed"
+              reviewer: "Nour El-Sayed"
             });
           }
         });
@@ -2516,7 +2516,7 @@
       status: "reviewed",
       reviewedAt: new Date(gateDate.getTime() + 14 * 36e5).toISOString(),
       reviewNote: "Patient slept on the arm. Advised rest + ice 15 min, resumed next day without issue.",
-      reviewer: "Mariam Farouk"
+      reviewer: "Hana Farouk"
     });
     const flagDate = new Date(now.getTime() - 864e5);
     flagDate.setHours(21, 37, 0, 0);
@@ -2540,7 +2540,7 @@
         role: "assistant",
         triage: true,
         ts: new Date(flagDate.getTime() + 2e3).toISOString(),
-        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Mariam Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
+        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Karim Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
       }
     ];
     const ago = (days, h = 10) => {
@@ -2551,7 +2551,7 @@
     patients.push({
       id: "pt_laila",
       code: "MSA-L4SQ",
-      name: "Mariam Samir",
+      name: "Mariam",
       age: 29,
       sex: "Female",
       condition: "Self check-up: shoulder, possible rotator cuff related shoulder pain (impingement)",
@@ -2622,23 +2622,28 @@
     };
     return { ...state, ...demoPictures(state), practicals: [] };
   }
-  var OLD_DEMO = { pt_omar: ["Omar Khaled", "Mariam Khaled"], pt_salma: ["Salma Hassan", "Mariam Hassan"], pt_youssef: ["Youssef Adel", "Mariam Adel"], pt_laila: ["Laila Samir", "Mariam Samir"] };
-  var OLD_STAFF = { "Nour El-Sayed": "Mariam El-Sayed", "Karim Mostafa": "Mariam Mostafa", "Hana Farouk": "Mariam Farouk" };
+  var DEMO_NAMES = {
+    pt_omar: { from: ["Omar Khaled", "Mariam Khaled"], name: "Adham", sex: "Male" },
+    pt_salma: { from: ["Salma Hassan", "Mariam Hassan"], name: "Salma", sex: "Female" },
+    pt_youssef: { from: ["Youssef Adel", "Mariam Adel"], name: "Youssef", sex: "Male" },
+    pt_laila: { from: ["Laila Samir", "Mariam Samir"], name: "Mariam", sex: "Female" }
+  };
+  var DEMO_STAFF = { "Mariam El-Sayed": "Nour El-Sayed", "Mariam Mostafa": "Karim Mostafa", "Mariam Farouk": "Hana Farouk" };
   function renameOldDemo(state) {
     (state.patients || []).forEach((p) => {
-      const pair = OLD_DEMO[p.id];
-      if (!pair) return;
-      if (p.name === pair[0]) {
-        p.name = pair[1];
-        p.sex = "Female";
+      const d = DEMO_NAMES[p.id];
+      if (!d) return;
+      if (d.from.includes(p.name)) {
+        p.name = d.name;
+        p.sex = d.sex;
       }
-      if (OLD_STAFF[p.clinician]) p.clinician = OLD_STAFF[p.clinician];
+      if (DEMO_STAFF[p.clinician]) p.clinician = DEMO_STAFF[p.clinician];
     });
     (state.alerts || []).forEach((a) => {
-      if (String(a.id).startsWith("alert_seed") && OLD_STAFF[a.reviewer]) a.reviewer = OLD_STAFF[a.reviewer];
+      if (String(a.id).startsWith("alert_seed") && DEMO_STAFF[a.reviewer]) a.reviewer = DEMO_STAFF[a.reviewer];
     });
     (state.chats?.pt_salma || []).forEach((m) => {
-      if (String(m.id).startsWith("msg_seed")) m.text = m.text.replace("Hi Salma,", "Hello,").replace("Karim Mostafa", "Mariam Mostafa");
+      if (String(m.id).startsWith("msg_seed")) m.text = m.text.replace("Hi Salma,", "Hello,").replace("Mariam Mostafa", "Karim Mostafa");
     });
   }
   function demoPictures(state) {
@@ -7616,11 +7621,11 @@ Anything medical or program changes go through ${clin}.`
     else if (sec === "compare") renderCompare(host2, p, opts2);
   }
   var EXAMPLES2 = {
-    painmap: { what: "Mariam's pain map", own: "Mark my own pain", has: () => store.getRecords("painMaps", GUEST_ID).length },
-    forms: { what: "Mariam's weekly check-ins", own: "Fill in my own", has: () => store.getRecords("proms", GUEST_ID).length },
-    compare: { what: "Mariam's before and after", has: () => store.getRecords("bodyScans", GUEST_ID).length },
-    progress: { what: "Mariam's progress", has: () => false },
-    rewards: { what: "Mariam's rewards", has: () => Object.keys(store.getLessons(GUEST_ID)).length }
+    painmap: { what: "pain map", own: "Mark my own pain", has: () => store.getRecords("painMaps", GUEST_ID).length },
+    forms: { what: "weekly check-ins", own: "Fill in my own", has: () => store.getRecords("proms", GUEST_ID).length },
+    compare: { what: "before and after", has: () => store.getRecords("bodyScans", GUEST_ID).length },
+    progress: { what: "progress", has: () => false },
+    rewards: { what: "rewards", has: () => Object.keys(store.getLessons(GUEST_ID)).length }
   };
   var ownView = /* @__PURE__ */ new Set();
   function renderVisitorSection(sec, sub3) {
@@ -7628,7 +7633,7 @@ Anything medical or program changes go through ${clin}.`
     const sample = !!ex && !ex.has() && !ownView.has(sec);
     const guest = { id: GUEST_ID, name: "Guest", side: "right", clinician: "Awaiting PT review", source: "self", prescription: { maxPain: 5, notes: "", exercises: [] } };
     root.innerHTML = `${pageHead(sectionTitle("patient", sec), sub3, false)}
-    ${sample ? `<div class="example-bar"><p><b>Example: ${ex.what}.</b>${ex.own ? "" : " Yours starts with a check-up."}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon("pencil")} ${ex.own}</button>` : ""}<button class="btn btn-primary btn-sm" data-start-checkup>${icon("stethoscope")} Start my check-up</button></div></div>` : ""}
+    ${sample ? `<div class="example-bar"><p><b>Example: ${escapeHtml(store.samplePatient.name)}'s ${ex.what}.</b>${ex.own ? "" : " Yours starts with a check-up."}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon("pencil")} ${ex.own}</button>` : ""}<button class="btn btn-primary btn-sm" data-start-checkup>${icon("stethoscope")} Start my check-up</button></div></div>` : ""}
     <div data-shell ${sample ? 'class="is-example"' : ""}><div data-sec></div></div>`;
     const host2 = root.querySelector("[data-sec]");
     renderSection(host2, sec, sample ? store.samplePatient : guest, sample ? { readOnly: true } : void 0);
@@ -8591,7 +8596,7 @@ Anything medical or program changes go through ${clin}.`
     body.innerHTML = `
     <p class="mt-0">${escapeHtml(p.name)} will see your name in their app, and their alerts and check-ins come to you.</p>
     <div class="grid gap-3 md:grid-cols-2">
-      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Mariam El-Sayed" /></div>
+      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Nour El-Sayed" /></div>
       <div class="field"><label class="label">Role</label><input class="input" data-r placeholder="e.g. PT Intern, Level 4" /></div>
     </div>`;
     const footer = document.createElement("div");
@@ -8906,7 +8911,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c1",
       title: "The gamer with a stiff neck",
       region: "Neck",
-      story: "Mariam, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.",
+      story: "Karim, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.",
       steps: [
         { q: "Any red flags that need urgent referral?", options: ["Yes", "No"], correct: 1, why: "Activity-related ache that eases with rest, no neuro signs, no trauma, no night pain: no red flags." },
         { q: "Most likely driver?", options: ["Cervical radiculopathy", "Sustained posture and low movement variety", "Rheumatoid arthritis", "Vertebral fracture"], correct: 1, why: "Long static sitting with a forward head is the classic pattern. No dermatomal or inflammatory features." },
@@ -8917,7 +8922,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c2",
       title: "Painful arc at the shoulder",
       region: "Shoulder",
-      story: "Mariam, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70\xB0 and 120\xB0 of abduction, worse lying on the right side. Full passive range.",
+      story: "Mona, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70\xB0 and 120\xB0 of abduction, worse lying on the right side. Full passive range.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Mechanical pain with full passive range and no systemic features." },
         { q: "Most likely cause?", options: ["Frozen shoulder", "Rotator cuff related shoulder pain", "Cervical radiculopathy", "Shoulder dislocation"], correct: 1, why: "A painful arc with preserved passive range points to rotator cuff related pain. Frozen shoulder loses passive range, especially external rotation." },
@@ -8928,18 +8933,18 @@ Anything medical or program changes go through ${clin}.`
       id: "c3",
       title: "Back pain with numb saddle area",
       region: "Low back",
-      story: "Mariam, 52. Low back pain for 3 days after lifting. Since this morning, numbness between her legs and difficulty starting to urinate.",
+      story: "Hany, 52. Low back pain for 3 days after lifting. Since this morning, numbness between his legs and difficulty starting to urinate.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 0, why: "Saddle numbness and new bladder dysfunction suggest cauda equina syndrome." },
         { q: "What is your action?", options: ["Start McKenzie exercises", "Same-day emergency referral", "Book a visit next week", "Heat and rest at home"], correct: 1, why: "Cauda equina is a surgical emergency. Send to emergency now." },
-        { q: "In PhysioGuard, what should happen if she types this?", options: ["Chatbot gives back exercises", "Exercises stop and an urgent alert reaches the PT", "Nothing", "It books an MRI"], correct: 1, why: "Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician." }
+        { q: "In PhysioGuard, what should happen if he types this?", options: ["Chatbot gives back exercises", "Exercises stop and an urgent alert reaches the PT", "Nothing", "It books an MRI"], correct: 1, why: "Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician." }
       ]
     },
     {
       id: "c4",
       title: "Front-of-knee pain on stairs",
       region: "Knee",
-      story: "Mariam, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.",
+      story: "Salma, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "No trauma, effusion or mechanical symptoms." },
         { q: "Most likely cause?", options: ["Meniscus tear", "Patellofemoral pain", "ACL rupture", "Septic arthritis"], correct: 1, why: "Peripatellar pain on stairs and prolonged sitting is the classic patellofemoral picture." },
@@ -8950,7 +8955,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c5",
       title: "Morning stiffness in an older knee",
       region: "Knee",
-      story: "Mariam, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.",
+      story: "Hagar, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Short morning stiffness, activity pain, no hot swollen joint." },
         { q: "Most likely cause?", options: ["Knee osteoarthritis", "Gout attack", "Patellar fracture", "Inflammatory arthritis"], correct: 0, why: "Age over 45, activity-related pain and morning stiffness under 30 minutes meet the NICE clinical diagnosis of OA." },
@@ -8961,7 +8966,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c6",
       title: "Outer elbow pain at the mouse",
       region: "Elbow",
-      story: "Mariam, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.",
+      story: "Youssef, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Local load-related tendon pain without neuro or systemic signs." },
         { q: "Most likely cause?", options: ["Golfer's elbow", "Lateral elbow tendinopathy", "Elbow dislocation", "Ulnar neuritis"], correct: 1, why: "Lateral pain with gripping and wrist extension is tennis elbow." },
@@ -8972,7 +8977,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c7",
       title: "Outer hip pain at night",
       region: "Hip",
-      story: "Mariam, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.",
+      story: "Nadia, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Positional lateral hip pain without systemic signs." },
         { q: "Most likely cause?", options: ["Hip osteoarthritis", "Gluteal tendinopathy", "Hip fracture", "Lumbar radiculopathy"], correct: 1, why: "Trochanteric tenderness and pain lying on the side point to gluteal tendinopathy. OA usually gives groin pain." },
@@ -8983,11 +8988,11 @@ Anything medical or program changes go through ${clin}.`
       id: "c8",
       title: "Shoulder pain with chest tightness",
       region: "Shoulder",
-      story: "Mariam, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.",
+      story: "Ahmed, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 0, why: "Exertional arm pain with chest tightness and sweating can be cardiac referred pain." },
         { q: "What is your action?", options: ["Shoulder ROM exercises", "Call emergency (123) now", "Ice and review in 2 days", "Massage the shoulder"], correct: 1, why: "Possible acute coronary syndrome. This is an emergency." },
-        { q: "What clue matters most?", options: ["Age", "Pain not changed by arm movement, plus exertional chest symptoms", "She is a smoker", "It is the left side"], correct: 1, why: "Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical." }
+        { q: "What clue matters most?", options: ["Age", "Pain not changed by arm movement, plus exertional chest symptoms", "He is a smoker", "It is the left side"], correct: 1, why: "Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical." }
       ]
     }
   ];
@@ -9104,7 +9109,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "shoulder_abd",
       side: "right",
       angle: 95,
-      who: "Mariam, 48, teacher",
+      who: "Mona, 48, teacher",
       story: "Type 2 diabetes. Her right shoulder has been getting stiffer for four months. She cannot reach a shelf or fasten her clothes behind her back. She lifts her arm to the side as far as it goes.",
       next: { options: ["Compare passive range and external rotation on both sides", "Start heavy overhead presses", "Put the arm in a sling for a month"], correct: 0, why: "In a frozen shoulder passive range is lost too, and external rotation usually goes first. Testing it separates a stiff joint from a weak or painful one." }
     },
@@ -9113,8 +9118,8 @@ Anything medical or program changes go through ${clin}.`
       joint: "elbow_flex",
       side: "right",
       angle: 108,
-      who: "Mariam, 61, retired driver",
-      story: "Distal humerus fracture. The cast came off four weeks ago and she cannot bring food to her mouth with that hand. She bends her elbow as far as she can.",
+      who: "Youssef, 61, retired driver",
+      story: "Distal humerus fracture. The cast came off four weeks ago and he cannot bring food to his mouth with that hand. He bends his elbow as far as he can.",
       next: { options: ["Push the elbow hard into full flexion", "Check the end-feel, then gentle active range within comfort", "Wait another month before moving it"], correct: 1, why: "Forceful stretching of a stiff elbow after a fracture can make it worse. Frequent, comfortable active movement comes first." }
     },
     {
@@ -9122,7 +9127,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "knee_flex",
       side: "left",
       angle: 96,
-      who: "Mariam, 67, grandmother of five",
+      who: "Hagar, 67, grandmother of five",
       story: "Left total knee replacement three weeks ago. Getting up from a low sofa is hard. Seated, she slides her heel back under the chair as far as it goes.",
       next: { options: ["Tell her the knee is as good as it will get", "Send her home with no exercises", "Check the calf for pain, heat and swelling, then carry on with range work"], correct: 2, why: "Clots are a real risk in the weeks after knee replacement, so the calf check comes first. Range is still expected to improve." }
     },
@@ -9131,8 +9136,8 @@ Anything medical or program changes go through ${clin}.`
       joint: "hip_abd",
       side: "right",
       angle: 23,
-      who: "Mariam, 60, shop owner",
-      story: "Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, she lifts her leg out to the side.",
+      who: "Ali, 60, shop owner",
+      story: "Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, he lifts his leg out to the side.",
       next: { options: ["Steady the pelvis and measure again before you write it down", "Add the trunk lean to the hip reading", "Measure only the good side"], correct: 0, why: "Hitching the pelvis or leaning away makes hip abduction look bigger than it is. Fix the pelvis so you measure the hip and not the back." }
     },
     {
@@ -9140,7 +9145,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "hip_flex",
       side: "left",
       angle: 116,
-      who: "Mariam, 22, footballer",
+      who: "Dina, 22, footballer",
       story: "Left thigh strain eight weeks ago, no pain now. She wants to play on Friday. Standing, she pulls her knee up toward her chest.",
       next: { options: ["Clear her to play from this one number", "Compare with the other side and test strength and sprinting first", "Ban sport for six months"], correct: 1, why: "Full range is only one part of return to sport. Strength, side-to-side comparison and sport-specific tests matter more." }
     },
@@ -9149,9 +9154,9 @@ Anything medical or program changes go through ${clin}.`
       joint: "shoulder_flex",
       side: "right",
       angle: 166,
-      who: "Mariam, 30, swimmer",
-      story: "Right shoulder ache after long training days, none at rest. She lifts her arm forward and up as far as it goes.",
-      next: { options: ["Stretch the shoulder until it goes past 200\xB0", "Stop all exercise", "Record it as full, then look at strength and training load"], correct: 2, why: "Her range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much she trains." }
+      who: "Tarek, 30, swimmer",
+      story: "Right shoulder ache after long training days, none at rest. He lifts his arm forward and up as far as it goes.",
+      next: { options: ["Stretch the shoulder until it goes past 200\xB0", "Stop all exercise", "Record it as full, then look at strength and training load"], correct: 2, why: "His range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much he trains." }
     }
   ];
   var MOVES = Object.values(JOINTS).map((j) => j.name);
@@ -9957,12 +9962,12 @@ Anything medical or program changes go through ${clin}.`
             </select>
           </div>
           <div class="grid gap-4 md:grid-cols-6">
-            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Mariam Tarek" /></div>
+            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Mariam" /></div>
             <div class="field"><label class="label">Age</label><input class="input" name="age" type="number" min="5" max="110" value="${val(p?.age)}" /></div>
             <div class="field md:col-span-2"><label class="label">Sex</label><select class="select" name="sex">${["Female", "Male"].map((s) => `<option ${p?.sex === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
             <div class="field md:col-span-4"><label class="label">Condition / diagnosis (documented by clinician)</label><input class="input" name="condition" value="${val(p?.condition)}" placeholder="e.g. Post-op ACL reconstruction, week 6" /></div>
             <div class="field md:col-span-2"><label class="label">Affected side</label><select class="select" name="side">${["right", "left", "bilateral"].map((s) => `<option value="${s}" ${p?.side === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select></div>
-            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Mariam El-Sayed" /></div>
+            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Nour El-Sayed" /></div>
             <div class="field md:col-span-3"><label class="label">Student level / role</label><input class="input" name="clinicianRole" value="${val(p?.clinicianRole || "PT Intern")}" /></div>
           </div>
         </div>

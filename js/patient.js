@@ -124,13 +124,13 @@ function renderSection(host, sec, p, opts) {
 
 // ---------- Before a check-up ----------
 // Every section shows its content to someone who just opened the site. Lessons and scans work straight away and are
-// saved for them; sections that need history show Mariam's example until they have something of their own.
+// saved for them; sections that need history show an example patient until they have something of their own.
 const EXAMPLES = {
-  painmap: { what: "Mariam's pain map", own: 'Mark my own pain', has: () => store.getRecords('painMaps', GUEST_ID).length },
-  forms: { what: "Mariam's weekly check-ins", own: 'Fill in my own', has: () => store.getRecords('proms', GUEST_ID).length },
-  compare: { what: "Mariam's before and after", has: () => store.getRecords('bodyScans', GUEST_ID).length },
-  progress: { what: "Mariam's progress", has: () => false },
-  rewards: { what: "Mariam's rewards", has: () => Object.keys(store.getLessons(GUEST_ID)).length },
+  painmap: { what: 'pain map', own: 'Mark my own pain', has: () => store.getRecords('painMaps', GUEST_ID).length },
+  forms: { what: 'weekly check-ins', own: 'Fill in my own', has: () => store.getRecords('proms', GUEST_ID).length },
+  compare: { what: 'before and after', has: () => store.getRecords('bodyScans', GUEST_ID).length },
+  progress: { what: 'progress', has: () => false },
+  rewards: { what: 'rewards', has: () => Object.keys(store.getLessons(GUEST_ID)).length },
 };
 const ownView = new Set(); // sections where the visitor chose to fill in their own
 
@@ -139,7 +139,7 @@ function renderVisitorSection(sec, sub) {
   const sample = !!ex && !ex.has() && !ownView.has(sec);
   const guest = { id: GUEST_ID, name: 'Guest', side: 'right', clinician: 'Awaiting PT review', source: 'self', prescription: { maxPain: 5, notes: '', exercises: [] } };
   root.innerHTML = `${pageHead(sectionTitle('patient', sec), sub, false)}
-    ${sample ? `<div class="example-bar"><p><b>Example: ${ex.what}.</b>${ex.own ? '' : ' Yours starts with a check-up.'}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon('pencil')} ${ex.own}</button>` : ''}<button class="btn btn-primary btn-sm" data-start-checkup>${icon('stethoscope')} Start my check-up</button></div></div>` : ''}
+    ${sample ? `<div class="example-bar"><p><b>Example: ${escapeHtml(store.samplePatient.name)}'s ${ex.what}.</b>${ex.own ? '' : ' Yours starts with a check-up.'}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon('pencil')} ${ex.own}</button>` : ''}<button class="btn btn-primary btn-sm" data-start-checkup>${icon('stethoscope')} Start my check-up</button></div></div>` : ''}
     <div data-shell ${sample ? 'class="is-example"' : ''}><div data-sec></div></div>`;
   const host = root.querySelector('[data-sec]');
   renderSection(host, sec, sample ? store.samplePatient : guest, sample ? { readOnly: true } : undefined);

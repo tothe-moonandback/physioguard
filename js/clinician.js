@@ -367,12 +367,12 @@ function renderBuilder(body) {
             </select>
           </div>
           <div class="grid gap-4 md:grid-cols-6">
-            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Mariam Tarek" /></div>
+            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Mariam" /></div>
             <div class="field"><label class="label">Age</label><input class="input" name="age" type="number" min="5" max="110" value="${val(p?.age)}" /></div>
             <div class="field md:col-span-2"><label class="label">Sex</label><select class="select" name="sex">${['Female', 'Male'].map((s) => `<option ${p?.sex === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="field md:col-span-4"><label class="label">Condition / diagnosis (documented by clinician)</label><input class="input" name="condition" value="${val(p?.condition)}" placeholder="e.g. Post-op ACL reconstruction, week 6" /></div>
             <div class="field md:col-span-2"><label class="label">Affected side</label><select class="select" name="side">${['right', 'left', 'bilateral'].map((s) => `<option value="${s}" ${p?.side === s ? 'selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
-            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Mariam El-Sayed" /></div>
+            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Nour El-Sayed" /></div>
             <div class="field md:col-span-3"><label class="label">Student level / role</label><input class="input" name="clinicianRole" value="${val(p?.clinicianRole || 'PT Intern')}" /></div>
           </div>
         </div>

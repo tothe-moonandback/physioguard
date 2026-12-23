@@ -13,12 +13,12 @@ const PROFILES = [
   {
     id: 'pt_omar',
     code: 'MSA-7K2Q',
-    name: 'Mariam Khaled',
+    name: 'Adham',
     age: 34,
-    sex: 'Female',
+    sex: 'Male',
     condition: 'Right rotator cuff tendinopathy (post-subacromial decompression, week 6)',
     side: 'right',
-    clinician: 'Mariam El-Sayed',
+    clinician: 'Nour El-Sayed',
     clinicianRole: 'PT Intern, Level 4',
     avatarColor: 'var(--cobalt)',
     attendance: 0.86,
@@ -40,12 +40,12 @@ const PROFILES = [
   {
     id: 'pt_salma',
     code: 'MSA-4SH9',
-    name: 'Mariam Hassan',
+    name: 'Salma',
     age: 52,
     sex: 'Female',
     condition: 'Left knee osteoarthritis (Kellgren-Lawrence grade II), quadriceps weakness',
     side: 'left',
-    clinician: 'Mariam Mostafa',
+    clinician: 'Karim Mostafa',
     clinicianRole: 'PT Intern, Level 4',
     avatarColor: '#6A4BC4',
     attendance: 0.72,
@@ -65,12 +65,12 @@ const PROFILES = [
   {
     id: 'pt_youssef',
     code: 'MSA-Y3A8',
-    name: 'Mariam Adel',
+    name: 'Youssef',
     age: 61,
-    sex: 'Female',
+    sex: 'Male',
     condition: 'Right elbow stiffness after distal humerus fracture (4 weeks post cast removal)',
     side: 'right',
-    clinician: 'Mariam Farouk',
+    clinician: 'Hana Farouk',
     clinicianRole: 'PT Intern, Level 3',
     avatarColor: '#B26A00',
     attendance: 0.8,
@@ -188,7 +188,7 @@ export function buildSeedState() {
             status: 'reviewed',
             reviewedAt: new Date(date.getTime() + 5 * 3600000).toISOString(),
             reviewNote: 'Called patient. Reduced range to 70° for 2 days, pain settled. Resume full ROM.',
-            reviewer: 'Mariam El-Sayed',
+            reviewer: 'Nour El-Sayed',
           });
         }
       });
@@ -211,7 +211,7 @@ export function buildSeedState() {
     status: 'reviewed',
     reviewedAt: new Date(gateDate.getTime() + 14 * 3600000).toISOString(),
     reviewNote: 'Patient slept on the arm. Advised rest + ice 15 min, resumed next day without issue.',
-    reviewer: 'Mariam Farouk',
+    reviewer: 'Hana Farouk',
   });
 
   // ACTIVE red flag: chatbot triage for the knee patient (yesterday evening)
@@ -234,14 +234,14 @@ export function buildSeedState() {
     { id: 'msg_seed_2', role: 'user', text: salmaMsg, ts: flagDate.toISOString(), flagged: true },
     {
       id: 'msg_seed_3', role: 'assistant', triage: true, ts: new Date(flagDate.getTime() + 2000).toISOString(),
-      text: 'STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Mariam Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department.',
+      text: 'STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Karim Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department.',
     },
   ];
 
   // ---- v2 demo data: a new self check-up, weekly check-ins, pain maps, lessons, a posture scan ----
   const ago = (days, h = 10) => { const d = new Date(now.getTime() - days * 86400000); d.setHours(h, 15, 0, 0); return d.toISOString(); };
   patients.push({
-    id: 'pt_laila', code: 'MSA-L4SQ', name: 'Mariam Samir', age: 29, sex: 'Female',
+    id: 'pt_laila', code: 'MSA-L4SQ', name: 'Mariam', age: 29, sex: 'Female',
     condition: 'Self check-up: shoulder, possible rotator cuff related shoulder pain (impingement)', side: 'right',
     clinician: 'Awaiting PT review', clinicianRole: '', avatarColor: '#2760D1', source: 'self', createdAt: ago(1, 20),
     prescription: { maxPain: 5, notes: 'Starter program from the self check-up. A PT will review and adjust it.', exercises: [
@@ -294,19 +294,24 @@ export function buildSeedState() {
   return { ...state, ...demoPictures(state), practicals: [] };
 }
 
-/** Example people are all called Mariam. Renames the older demo names in workspaces saved before v3.1; anything a person typed stays. */
-const OLD_DEMO = { pt_omar: ['Omar Khaled', 'Mariam Khaled'], pt_salma: ['Salma Hassan', 'Mariam Hassan'], pt_youssef: ['Youssef Adel', 'Mariam Adel'], pt_laila: ['Laila Samir', 'Mariam Samir'] };
-const OLD_STAFF = { 'Nour El-Sayed': 'Mariam El-Sayed', 'Karim Mostafa': 'Mariam Mostafa', 'Hana Farouk': 'Mariam Farouk' };
+/** Demo names as first shipped or as v3.1.0 wrote them, updated in saved workspaces. A name a person typed stays. */
+const DEMO_NAMES = {
+  pt_omar: { from: ['Omar Khaled', 'Mariam Khaled'], name: 'Adham', sex: 'Male' },
+  pt_salma: { from: ['Salma Hassan', 'Mariam Hassan'], name: 'Salma', sex: 'Female' },
+  pt_youssef: { from: ['Youssef Adel', 'Mariam Adel'], name: 'Youssef', sex: 'Male' },
+  pt_laila: { from: ['Laila Samir', 'Mariam Samir'], name: 'Mariam', sex: 'Female' },
+};
+const DEMO_STAFF = { 'Mariam El-Sayed': 'Nour El-Sayed', 'Mariam Mostafa': 'Karim Mostafa', 'Mariam Farouk': 'Hana Farouk' };
 export function renameOldDemo(state) {
   (state.patients || []).forEach((p) => {
-    const pair = OLD_DEMO[p.id];
-    if (!pair) return;
-    if (p.name === pair[0]) { p.name = pair[1]; p.sex = 'Female'; }
-    if (OLD_STAFF[p.clinician]) p.clinician = OLD_STAFF[p.clinician];
+    const d = DEMO_NAMES[p.id];
+    if (!d) return;
+    if (d.from.includes(p.name)) { p.name = d.name; p.sex = d.sex; }
+    if (DEMO_STAFF[p.clinician]) p.clinician = DEMO_STAFF[p.clinician];
   });
-  (state.alerts || []).forEach((a) => { if (String(a.id).startsWith('alert_seed') && OLD_STAFF[a.reviewer]) a.reviewer = OLD_STAFF[a.reviewer]; });
+  (state.alerts || []).forEach((a) => { if (String(a.id).startsWith('alert_seed') && DEMO_STAFF[a.reviewer]) a.reviewer = DEMO_STAFF[a.reviewer]; });
   (state.chats?.pt_salma || []).forEach((m) => {
-    if (String(m.id).startsWith('msg_seed')) m.text = m.text.replace('Hi Salma,', 'Hello,').replace('Karim Mostafa', 'Mariam Mostafa');
+    if (String(m.id).startsWith('msg_seed')) m.text = m.text.replace('Hi Salma,', 'Hello,').replace('Mariam Mostafa', 'Karim Mostafa');
   });
 }
 

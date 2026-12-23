@@ -12,7 +12,7 @@
   var POSE_MODEL_URL = LOCAL ? own("vendor/pose_landmarker_lite.bin") : CDN_MODEL;
   var POSE_MODEL_FULL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
   var GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-  var DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+  var DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
   var STORAGE_KEY = "physioguard.state.v1";
   var SETTINGS_KEY = "physioguard.settings.v1";
   var SUPABASE_TABLE = "physioguard_state";
@@ -4928,7 +4928,8 @@ ${buildContext(patient)}`;
     const key = store.settings.geminiKey?.trim();
     const useProxy = !key && proxyAvailable();
     if (!key && !useProxy) throw new Error("NO_KEY");
-    const model = store.settings.geminiModel?.trim() || DEFAULT_GEMINI_MODEL;
+    const saved = store.settings.geminiModel?.trim();
+    const model = saved && !/^gemini-(1|2)\./.test(saved) ? saved : DEFAULT_GEMINI_MODEL;
     const contents = history2.filter((m) => m.role === "user" || m.role === "assistant").slice(-10).map((m) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] }));
     contents.push({ role: "user", parts: [{ text }] });
     const controller = new AbortController();
@@ -7376,7 +7377,7 @@ Anything medical or program changes go through ${clin}.`
     const msgs = store.getChat(p.id);
     const openFlag = store.getAlerts({ status: "open", patientId: p.id }).some((a) => a.type === "chatbot");
     const gm = geminiMode();
-    const engine = gm === "key" ? `Gemini ${escapeHtml(store.settings.geminiModel || "gemini-2.5-flash")}` : gm === "proxy" ? "Gemini AI" : "Built-in clinical engine";
+    const engine = gm === "key" ? `Gemini ${escapeHtml(store.settings.geminiModel || "gemini-3.5-flash-lite")}` : gm === "proxy" ? "Gemini AI" : "Built-in clinical engine";
     const keepDraft = drawer.querySelector("textarea")?.value || "";
     drawer.innerHTML = `
     <div class="chat-head">

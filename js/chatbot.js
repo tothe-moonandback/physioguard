@@ -147,7 +147,9 @@ async function callGemini(patient, text, history) {
   const key = store.settings.geminiKey?.trim();
   const useProxy = !key && proxyAvailable();
   if (!key && !useProxy) throw new Error('NO_KEY');
-  const model = store.settings.geminiModel?.trim() || DEFAULT_GEMINI_MODEL;
+  const saved = store.settings.geminiModel?.trim();
+  // Google retired gemini-1.x/2.x for new keys; fall back to the current default.
+  const model = saved && !/^gemini-(1|2)\./.test(saved) ? saved : DEFAULT_GEMINI_MODEL;
   const contents = history
     .filter((m) => m.role === 'user' || m.role === 'assistant')
     .slice(-10)

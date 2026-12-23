@@ -16,7 +16,7 @@ export const POSE_MODEL_FULL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 
 export const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const STORAGE_KEY = 'physioguard.state.v1';
 export const SETTINGS_KEY = 'physioguard.settings.v1';

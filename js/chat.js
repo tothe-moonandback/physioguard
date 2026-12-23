@@ -55,7 +55,7 @@ function render(force = false) {
   const msgs = store.getChat(p.id);
   const openFlag = store.getAlerts({ status: 'open', patientId: p.id }).some((a) => a.type === 'chatbot');
   const gm = geminiMode();
-  const engine = gm === 'key' ? `Gemini ${escapeHtml(store.settings.geminiModel || 'gemini-2.5-flash')}` : gm === 'proxy' ? 'Gemini AI' : 'Built-in clinical engine';
+  const engine = gm === 'key' ? `Gemini ${escapeHtml(store.settings.geminiModel || 'gemini-3.5-flash-lite')}` : gm === 'proxy' ? 'Gemini AI' : 'Built-in clinical engine';
   const keepDraft = drawer.querySelector('textarea')?.value || '';
   drawer.innerHTML = `
     <div class="chat-head">

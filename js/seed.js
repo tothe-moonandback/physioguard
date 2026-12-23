@@ -234,7 +234,7 @@ export function buildSeedState() {
     { id: 'msg_seed_2', role: 'user', text: salmaMsg, ts: flagDate.toISOString(), flagged: true },
     {
       id: 'msg_seed_3', role: 'assistant', triage: true, ts: new Date(flagDate.getTime() + 2000).toISOString(),
-      text: 'STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Karim Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department.',
+      text: 'STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have put an alert on the clinic page for Karim Mostafa. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department.',
     },
   ];
 

@@ -167,7 +167,7 @@ export class WorkoutFlow {
               <div class="dose"><div class="v">${this.params.holdSec}s</div><div class="l">Peak hold</div></div>
               <div class="dose"><div class="v">&lt; ${this.maxPain}</div><div class="l">Max safe pain</div></div>
             </div>
-            <div class="info-banner">${icon('info', 'mt-0.5')}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) is alerted automatically.</div></div>
+            <div class="info-banner">${icon('info', 'mt-0.5')}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) gets an alert on the clinic page.</div></div>
             <div class="text-sm muted leading-relaxed">${escapeHtml(this.patient.prescription.notes || '')}</div>
             <label class="check" style="align-items:flex-start"><input type="checkbox" data-keep ${store.settings.keepPhotos ? 'checked' : ''} /> <span>Keep one photo of my best rep for before and after. Face blurred, stays on this device.</span></label>
           </div>
@@ -223,7 +223,7 @@ export class WorkoutFlow {
         <div class="grid gap-5 md:grid-cols-2">
           <div class="card card-pad">
             <h3 class="card-title text-rose-700">${icon('siren')} High-priority alert sent</h3>
-            <p class="muted mt-2 leading-relaxed">A red-flag alert was dispatched to <b>${escapeHtml(this.patient.clinician)}</b> on the MSA PT Student Dashboard with your pain score and time. They will contact you.</p>
+            <p class="muted mt-2 leading-relaxed">A red-flag alert for <b>${escapeHtml(this.patient.clinician)}</b> is on the clinic page with your pain score and time. Do not wait for a call from this app. If the pain stays this high, see a physiotherapist or doctor.</p>
             <ul class="cue-list mt-4">
               <li><span class="n">!</span>Seek urgent care if pain is severe and getting worse, or you notice numbness, sudden swelling, fever or you can't move the joint.</li>
               <li><span class="n">i</span>Log your pain again tomorrow before trying the exercise.</li>
@@ -925,7 +925,7 @@ export class WorkoutFlow {
     this.el.innerHTML = `
       <div class="fade-in">
         ${this.header(3)}
-        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon('trending-up', 'w-6 h-6')}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ''}
+        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon('trending-up', 'w-6 h-6')}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). This is on the clinic page for ${escapeHtml(this.patient.clinician)}. Rest and apply your usual flare-up plan.</div></div></div>` : ''}
         <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
           <div class="card card-pad text-center">
             <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">Form accuracy</div></div></div></div>

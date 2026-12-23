@@ -79,7 +79,7 @@ export const LESSONS = [
     cards: [
       { h: 'Go to emergency (123) for', p: 'Chest pain or trouble breathing. Sudden weakness of an arm, leg or face. Numbness around the groin or new loss of bladder or bowel control.', ar: 'روح الطوارئ (123) لو: وجع في الصدر أو صعوبة في النفس، ضعف مفاجئ في دراع أو رجل أو الوش، تنميل حوالين منطقة الحوض أو مشكلة جديدة في التحكم في البول أو البراز.' },
       { h: 'See a doctor within a day or two for', p: 'Fever with joint pain, a hot red swollen joint, pain after a bad fall, unexplained weight loss, or pain that is constant even at night.', ar: 'روح لدكتور خلال يوم أو اتنين لو: سخونية مع وجع مفاصل، مفصل سخن ومحمر ووارم، وجع بعد وقعة جامدة، خسارة وزن من غير سبب، أو وجع مستمر حتى بالليل.' },
-      { h: 'PhysioGuard watches for these', p: 'If you mention any of these in the chat or check-up, the app stops your exercises and alerts your PT. You never get exercises for a red flag.', ar: 'لو قلت أي حاجة من دول في الشات أو الفحص، الأبلكيشن بيوقف التمارين ويبلغ الأخصائي. عمرك ما هتاخد تمارين مع علامة خطر.' },
+      { h: 'PhysioGuard watches for these', p: 'If you mention any of these in the chat or check-up, the app stops your exercises and puts an alert on the clinic page. You never get exercises for a red flag.', ar: 'لو قلت أي حاجة من دول في الشات أو الفحص، الأبلكيشن بيوقف التمارين ويسجل تنبيه في صفحة العيادة. عمرك ما هتاخد تمارين مع علامة خطر.' },
     ],
     quiz: { q: 'Back pain plus new numbness around the groin means:', options: ['Do the exercises gently', 'Emergency, call 123 or go now', 'Wait a week'], correct: 1, explain: 'This can be cauda equina syndrome. It is an emergency.' },
   },

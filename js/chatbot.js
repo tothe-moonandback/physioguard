@@ -67,9 +67,9 @@ function triageReply(patient, matched, ar) {
   const pt = patient?.clinician || (ar ? 'أخصائي العلاج الطبيعي' : 'your PT student');
   if (ar) {
     const arLabels = matched.map((m) => m.replace(/\s*\([^)]*\)\s*$/, ''));
-    return `🛑 وقف التمارين دلوقتي حالاً. الأعراض اللي وصفتها (${arLabels.join('، ')}) محتاجة أخصائي يشوفها، ومش هقدر أقيمها هنا. بعتّ تنبيه عاجل لـ ${pt} في عيادة العلاج الطبيعي بجامعة MSA وهيتواصل معاك. لو الأعراض زادت، أو عندك ألم في الصدر، ضيق تنفس، دوخة شديدة، أو مش قادر تحرك/تحس الطرف، روح أقرب طوارئ فوراً أو اتصل بـ 123.`;
+    return `🛑 وقف التمارين دلوقتي حالاً. الأعراض اللي وصفتها (${arLabels.join('، ')}) محتاجة أخصائي يشوفها، ومش هقدر أقيمها هنا. سجلت تنبيه عاجل لـ ${pt} في صفحة العيادة، بس ماتستناش رد من هنا، اكشف عند أخصائي أو دكتور. لو الأعراض زادت، أو عندك ألم في الصدر، ضيق تنفس، دوخة شديدة، أو مش قادر تحرك/تحس الطرف، روح أقرب طوارئ فوراً أو اتصل بـ 123.`;
   }
-  return `🛑 STOP your exercises for now. What you described (${matched.join(', ')}) needs a clinician to assess it, and I can't evaluate it safely here. I've sent an urgent red-flag alert to ${pt} at the MSA Physical Therapy clinic so they can contact you. If symptoms get worse, or you have chest pain, trouble breathing, severe dizziness, or can't move or feel the limb, go to the nearest emergency department or call 123 right away.`;
+  return `🛑 STOP your exercises for now. What you described (${matched.join(', ')}) needs a clinician to assess it, and I can't evaluate it safely here. I've put an urgent red-flag alert for ${pt} on the clinic page, but don't wait for a reply here: see a physiotherapist or doctor. If symptoms get worse, or you have chest pain, trouble breathing, severe dizziness, or can't move or feel the limb, go to the nearest emergency department or call 123 right away.`;
 }
 
 // ---------------- Patient context for the LLM ----------------
@@ -106,7 +106,7 @@ STRICT CLINICAL GUARDRAILS (never break these):
 1. Never diagnose or speculate about a diagnosis, tears, fractures or imaging. Say only their clinician can assess that.
 2. Never change the prescription: do not add/remove exercises, change sets, reps, hold time, weights, frequency or pain thresholds. Tell them to ask ${patient?.clinician || 'their PT student'}.
 3. Never give medication, injection or supplement advice or dosages.
-4. If the patient reports red-flag symptoms (sharp/shooting pain, numbness, tingling, electric shock sensations, sudden swelling, joint locking/giving way, dizziness, chest pain, breathing difficulty, fever, calf redness/swelling), tell them to STOP exercising, that their clinician has been alerted, and to seek emergency care if severe.
+4. If the patient reports red-flag symptoms (sharp/shooting pain, numbness, tingling, electric shock sensations, sudden swelling, joint locking/giving way, dizziness, chest pain, breathing difficulty, fever, calf redness/swelling), tell them to STOP exercising, that an alert is saved on the clinic page but they should not wait for a reply and should see a physiotherapist or doctor, and to seek emergency care if severe.
 5. Pain rule: mild discomfort up to 3/10 that settles within 24h is acceptable; if pain reaches the prescribed max (${patient?.prescription?.maxPain ?? 7}/10) they must stop and rest.
 6. Stay on rehab topics. Politely decline unrelated requests.
 

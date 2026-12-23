@@ -160,7 +160,7 @@ function welcomeGate() {
     <div class="welcome">
       <div class="welcome-art">${dialSvg({ value: 118, target: 150, first: 64, dark: false })}</div>
       <h1 class="welcome-h">Physio that fits in your living room.</h1>
-      <p class="welcome-p">Describe what hurts, let the camera check how you move, and get the right first exercises today. A physiotherapist from the MSA clinics reviews every check-up.</p>
+      <p class="welcome-p">Describe what hurts, let the camera check how you move, and get the right first exercises today. It is designed so a physiotherapist can review every check-up.</p>
       <div class="flex flex-wrap gap-3 mt-6">
         <button class="btn btn-tape btn-lg" data-start-checkup>${icon('stethoscope')} Start my check-up</button>
         ${hasDemo ? `<button class="btn btn-ghost btn-lg" data-demo>${icon('user-round')} Explore with a demo patient</button>` : ''}
@@ -211,7 +211,7 @@ function renderBanner() {
       <div class="icon-wrap">${icon('octagon-alert', 'w-6 h-6')}</div>
       <div class="flex-1">
         <div class="t">Pause your exercises</div>
-        <div class="mt-1 opacity-95 leading-relaxed">You reported warning symptoms (${escapeHtml((a.detail?.matched || []).join(', '))}) on ${fmtDateTime(a.createdAt)}. ${escapeHtml(p.clinician)} has been alerted. Please do not exercise until they contact you. If symptoms get worse, call 123 or go to the nearest emergency department.</div>
+        <div class="mt-1 opacity-95 leading-relaxed">You reported warning symptoms (${escapeHtml((a.detail?.matched || []).join(', '))}) on ${fmtDateTime(a.createdAt)}. The alert is on the clinic page for ${escapeHtml(p.clinician)}. Do not exercise until a physiotherapist or doctor has checked you, and do not wait for a call from this app. If symptoms get worse, call 123 or go to the nearest emergency department.</div>
       </div>
     </div>`;
   refreshIcons(host);

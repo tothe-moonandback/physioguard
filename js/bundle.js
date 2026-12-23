@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.1.1";
+  var APP_VERSION = "3.1.2";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -2540,7 +2540,7 @@
         role: "assistant",
         triage: true,
         ts: new Date(flagDate.getTime() + 2e3).toISOString(),
-        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Karim Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
+        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have put an alert on the clinic page for Karim Mostafa. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
       }
     ];
     const ago = (days, h = 10) => {
@@ -3820,7 +3820,7 @@
               <div class="dose"><div class="v">${this.params.holdSec}s</div><div class="l">Peak hold</div></div>
               <div class="dose"><div class="v">&lt; ${this.maxPain}</div><div class="l">Max safe pain</div></div>
             </div>
-            <div class="info-banner">${icon("info", "mt-0.5")}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) is alerted automatically.</div></div>
+            <div class="info-banner">${icon("info", "mt-0.5")}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) gets an alert on the clinic page.</div></div>
             <div class="text-sm muted leading-relaxed">${escapeHtml(this.patient.prescription.notes || "")}</div>
             <label class="check" style="align-items:flex-start"><input type="checkbox" data-keep ${store.settings.keepPhotos ? "checked" : ""} /> <span>Keep one photo of my best rep for before and after. Face blurred, stays on this device.</span></label>
           </div>
@@ -3873,7 +3873,7 @@
         <div class="grid gap-5 md:grid-cols-2">
           <div class="card card-pad">
             <h3 class="card-title text-rose-700">${icon("siren")} High-priority alert sent</h3>
-            <p class="muted mt-2 leading-relaxed">A red-flag alert was dispatched to <b>${escapeHtml(this.patient.clinician)}</b> on the MSA PT Student Dashboard with your pain score and time. They will contact you.</p>
+            <p class="muted mt-2 leading-relaxed">A red-flag alert for <b>${escapeHtml(this.patient.clinician)}</b> is on the clinic page with your pain score and time. Do not wait for a call from this app. If the pain stays this high, see a physiotherapist or doctor.</p>
             <ul class="cue-list mt-4">
               <li><span class="n">!</span>Seek urgent care if pain is severe and getting worse, or you notice numbness, sudden swelling, fever or you can't move the joint.</li>
               <li><span class="n">i</span>Log your pain again tomorrow before trying the exercise.</li>
@@ -4570,7 +4570,7 @@
       this.el.innerHTML = `
       <div class="fade-in">
         ${this.header(3)}
-        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon("trending-up", "w-6 h-6")}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ""}
+        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon("trending-up", "w-6 h-6")}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). This is on the clinic page for ${escapeHtml(this.patient.clinician)}. Rest and apply your usual flare-up plan.</div></div></div>` : ""}
         <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
           <div class="card card-pad text-center">
             <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">Form accuracy</div></div></div></div>
@@ -5178,10 +5178,10 @@
     <div class="auth-wrap">
       <div class="auth-art">
         <h1>Your rehab, in your pocket.</h1>
-        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and lets your physiotherapist follow you between visits.</p>
+        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and is designed so your physiotherapist can follow you between visits.</p>
         <ul class="cue-list mt-6" style="max-width:46ch">
           <li><span class="n">1</span>Camera video never leaves your device. Only angles and scores are saved.</li>
-          <li><span class="n">2</span>Only you and the MSA clinic staff can see your data.</li>
+          <li><span class="n">2</span>Only you and approved clinic accounts can see your data.</li>
           <li><span class="n">3</span>No account? Guest mode keeps everything on this device.</li>
         </ul>
       </div>
@@ -5310,9 +5310,9 @@
     const pt = patient?.clinician || (ar ? "\u0623\u062E\u0635\u0627\u0626\u064A \u0627\u0644\u0639\u0644\u0627\u062C \u0627\u0644\u0637\u0628\u064A\u0639\u064A" : "your PT student");
     if (ar) {
       const arLabels = matched.map((m) => m.replace(/\s*\([^)]*\)\s*$/, ""));
-      return `\u{1F6D1} \u0648\u0642\u0641 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u062F\u0644\u0648\u0642\u062A\u064A \u062D\u0627\u0644\u0627\u064B. \u0627\u0644\u0623\u0639\u0631\u0627\u0636 \u0627\u0644\u0644\u064A \u0648\u0635\u0641\u062A\u0647\u0627 (${arLabels.join("\u060C ")}) \u0645\u062D\u062A\u0627\u062C\u0629 \u0623\u062E\u0635\u0627\u0626\u064A \u064A\u0634\u0648\u0641\u0647\u0627\u060C \u0648\u0645\u0634 \u0647\u0642\u062F\u0631 \u0623\u0642\u064A\u0645\u0647\u0627 \u0647\u0646\u0627. \u0628\u0639\u062A\u0651 \u062A\u0646\u0628\u064A\u0647 \u0639\u0627\u062C\u0644 \u0644\u0640 ${pt} \u0641\u064A \u0639\u064A\u0627\u062F\u0629 \u0627\u0644\u0639\u0644\u0627\u062C \u0627\u0644\u0637\u0628\u064A\u0639\u064A \u0628\u062C\u0627\u0645\u0639\u0629 MSA \u0648\u0647\u064A\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0627\u0643. \u0644\u0648 \u0627\u0644\u0623\u0639\u0631\u0627\u0636 \u0632\u0627\u062F\u062A\u060C \u0623\u0648 \u0639\u0646\u062F\u0643 \u0623\u0644\u0645 \u0641\u064A \u0627\u0644\u0635\u062F\u0631\u060C \u0636\u064A\u0642 \u062A\u0646\u0641\u0633\u060C \u062F\u0648\u062E\u0629 \u0634\u062F\u064A\u062F\u0629\u060C \u0623\u0648 \u0645\u0634 \u0642\u0627\u062F\u0631 \u062A\u062D\u0631\u0643/\u062A\u062D\u0633 \u0627\u0644\u0637\u0631\u0641\u060C \u0631\u0648\u062D \u0623\u0642\u0631\u0628 \u0637\u0648\u0627\u0631\u0626 \u0641\u0648\u0631\u0627\u064B \u0623\u0648 \u0627\u062A\u0635\u0644 \u0628\u0640 123.`;
+      return `\u{1F6D1} \u0648\u0642\u0641 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u062F\u0644\u0648\u0642\u062A\u064A \u062D\u0627\u0644\u0627\u064B. \u0627\u0644\u0623\u0639\u0631\u0627\u0636 \u0627\u0644\u0644\u064A \u0648\u0635\u0641\u062A\u0647\u0627 (${arLabels.join("\u060C ")}) \u0645\u062D\u062A\u0627\u062C\u0629 \u0623\u062E\u0635\u0627\u0626\u064A \u064A\u0634\u0648\u0641\u0647\u0627\u060C \u0648\u0645\u0634 \u0647\u0642\u062F\u0631 \u0623\u0642\u064A\u0645\u0647\u0627 \u0647\u0646\u0627. \u0633\u062C\u0644\u062A \u062A\u0646\u0628\u064A\u0647 \u0639\u0627\u062C\u0644 \u0644\u0640 ${pt} \u0641\u064A \u0635\u0641\u062D\u0629 \u0627\u0644\u0639\u064A\u0627\u062F\u0629\u060C \u0628\u0633 \u0645\u0627\u062A\u0633\u062A\u0646\u0627\u0634 \u0631\u062F \u0645\u0646 \u0647\u0646\u0627\u060C \u0627\u0643\u0634\u0641 \u0639\u0646\u062F \u0623\u062E\u0635\u0627\u0626\u064A \u0623\u0648 \u062F\u0643\u062A\u0648\u0631. \u0644\u0648 \u0627\u0644\u0623\u0639\u0631\u0627\u0636 \u0632\u0627\u062F\u062A\u060C \u0623\u0648 \u0639\u0646\u062F\u0643 \u0623\u0644\u0645 \u0641\u064A \u0627\u0644\u0635\u062F\u0631\u060C \u0636\u064A\u0642 \u062A\u0646\u0641\u0633\u060C \u062F\u0648\u062E\u0629 \u0634\u062F\u064A\u062F\u0629\u060C \u0623\u0648 \u0645\u0634 \u0642\u0627\u062F\u0631 \u062A\u062D\u0631\u0643/\u062A\u062D\u0633 \u0627\u0644\u0637\u0631\u0641\u060C \u0631\u0648\u062D \u0623\u0642\u0631\u0628 \u0637\u0648\u0627\u0631\u0626 \u0641\u0648\u0631\u0627\u064B \u0623\u0648 \u0627\u062A\u0635\u0644 \u0628\u0640 123.`;
     }
-    return `\u{1F6D1} STOP your exercises for now. What you described (${matched.join(", ")}) needs a clinician to assess it, and I can't evaluate it safely here. I've sent an urgent red-flag alert to ${pt} at the MSA Physical Therapy clinic so they can contact you. If symptoms get worse, or you have chest pain, trouble breathing, severe dizziness, or can't move or feel the limb, go to the nearest emergency department or call 123 right away.`;
+    return `\u{1F6D1} STOP your exercises for now. What you described (${matched.join(", ")}) needs a clinician to assess it, and I can't evaluate it safely here. I've put an urgent red-flag alert for ${pt} on the clinic page, but don't wait for a reply here: see a physiotherapist or doctor. If symptoms get worse, or you have chest pain, trouble breathing, severe dizziness, or can't move or feel the limb, go to the nearest emergency department or call 123 right away.`;
   }
   function buildContext(patient) {
     if (!patient) return "No active patient.";
@@ -5346,7 +5346,7 @@ STRICT CLINICAL GUARDRAILS (never break these):
 1. Never diagnose or speculate about a diagnosis, tears, fractures or imaging. Say only their clinician can assess that.
 2. Never change the prescription: do not add/remove exercises, change sets, reps, hold time, weights, frequency or pain thresholds. Tell them to ask ${patient?.clinician || "their PT student"}.
 3. Never give medication, injection or supplement advice or dosages.
-4. If the patient reports red-flag symptoms (sharp/shooting pain, numbness, tingling, electric shock sensations, sudden swelling, joint locking/giving way, dizziness, chest pain, breathing difficulty, fever, calf redness/swelling), tell them to STOP exercising, that their clinician has been alerted, and to seek emergency care if severe.
+4. If the patient reports red-flag symptoms (sharp/shooting pain, numbness, tingling, electric shock sensations, sudden swelling, joint locking/giving way, dizziness, chest pain, breathing difficulty, fever, calf redness/swelling), tell them to STOP exercising, that an alert is saved on the clinic page but they should not wait for a reply and should see a physiotherapist or doctor, and to seek emergency care if severe.
 5. Pain rule: mild discomfort up to 3/10 that settles within 24h is acceptable; if pain reaches the prescribed max (${patient?.prescription?.maxPain ?? 7}/10) they must stop and rest.
 6. Stay on rehab topics. Politely decline unrelated requests.
 
@@ -6170,7 +6170,7 @@ Anything medical or program changes go through ${clin}.`
       learn: "Open Learn",
       restart: "Start a new check-up",
       stopTitle: "Stop. Please get checked today",
-      stopBody: "What you described can be a sign of something that needs a doctor's exam, so I won't give you exercises. If it is severe or getting worse fast, call 123 or go to the nearest emergency department. A PT at the clinic has been notified.",
+      stopBody: "What you described can be a sign of something that needs a doctor's exam, so I won't give you exercises. If it is severe or getting worse fast, call 123 or go to the nearest emergency department. Your answers are saved on the clinic page, but do not wait for a call from this app.",
       followUp: "Please book a follow-up with a physiotherapist to confirm this and adjust the program.",
       record: "Your check-up",
       region: "Area",
@@ -6178,7 +6178,7 @@ Anything medical or program changes go through ${clin}.`
       causes: "Possible causes",
       movement: "Movement test",
       outcome: "Result",
-      reviewed: "A PT reviews every self check-up."
+      reviewed: "Designed so a PT can review every self check-up."
     },
     ar: {
       hello: "\u0623\u0647\u0644\u064B\u0627\u060C \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0641\u062D\u0635 \u0641\u064A PhysioGuard. \u0627\u062D\u0643\u064A\u0644\u064A \u062D\u0627\u0633\u0633 \u0628\u0625\u064A\u0647 \u0648\u0641\u064A\u0646 \u0628\u0627\u0644\u0638\u0628\u0637\u060C \u0628\u0643\u0644\u0627\u0645\u0643 \u0627\u0644\u0639\u0627\u062F\u064A. \u0639\u0631\u0628\u064A \u0623\u0648 \u0625\u0646\u062C\u0644\u064A\u0632\u064A \u0623\u0648 \u0641\u0631\u0627\u0646\u0643\u0648\u060C \u0643\u0644\u0647 \u0645\u0627\u0634\u064A.",
@@ -6214,7 +6214,7 @@ Anything medical or program changes go through ${clin}.`
       learn: "\u0627\u0641\u062A\u062D \u0627\u0644\u062A\u0639\u0644\u0645",
       restart: "\u0627\u0628\u062F\u0623 \u0641\u062D\u0635 \u062C\u062F\u064A\u062F",
       stopTitle: "\u0648\u0642\u0641. \u0644\u0627\u0632\u0645 \u062A\u0643\u0634\u0641 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647",
-      stopBody: "\u0627\u0644\u0644\u064A \u0628\u062A\u0648\u0635\u0641\u0647 \u0645\u0645\u0643\u0646 \u064A\u0643\u0648\u0646 \u0639\u0644\u0627\u0645\u0629 \u0644\u062D\u0627\u062C\u0629 \u0645\u062D\u062A\u0627\u062C\u0629 \u0643\u0634\u0641 \u062F\u0643\u062A\u0648\u0631\u060C \u0641\u0645\u0634 \u0647\u062F\u064A\u0643 \u062A\u0645\u0627\u0631\u064A\u0646. \u0644\u0648 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u0634\u062F\u064A\u062F \u0623\u0648 \u0628\u064A\u0632\u064A\u062F \u0628\u0633\u0631\u0639\u0629\u060C \u0643\u0644\u0645 123 \u0623\u0648 \u0631\u0648\u062D \u0623\u0642\u0631\u0628 \u0637\u0648\u0627\u0631\u0626. \u0648\u0628\u0644\u063A\u0646\u0627 \u0623\u062E\u0635\u0627\u0626\u064A \u0641\u064A \u0627\u0644\u0639\u064A\u0627\u062F\u0629.",
+      stopBody: "\u0627\u0644\u0644\u064A \u0628\u062A\u0648\u0635\u0641\u0647 \u0645\u0645\u0643\u0646 \u064A\u0643\u0648\u0646 \u0639\u0644\u0627\u0645\u0629 \u0644\u062D\u0627\u062C\u0629 \u0645\u062D\u062A\u0627\u062C\u0629 \u0643\u0634\u0641 \u062F\u0643\u062A\u0648\u0631\u060C \u0641\u0645\u0634 \u0647\u062F\u064A\u0643 \u062A\u0645\u0627\u0631\u064A\u0646. \u0644\u0648 \u0627\u0644\u0645\u0648\u0636\u0648\u0639 \u0634\u062F\u064A\u062F \u0623\u0648 \u0628\u064A\u0632\u064A\u062F \u0628\u0633\u0631\u0639\u0629\u060C \u0643\u0644\u0645 123 \u0623\u0648 \u0631\u0648\u062D \u0623\u0642\u0631\u0628 \u0637\u0648\u0627\u0631\u0626. \u0625\u062C\u0627\u0628\u0627\u062A\u0643 \u0627\u062A\u0633\u062C\u0644\u062A \u0641\u064A \u0635\u0641\u062D\u0629 \u0627\u0644\u0639\u064A\u0627\u062F\u0629\u060C \u0628\u0633 \u0645\u0627\u062A\u0633\u062A\u0646\u0627\u0634 \u0645\u0643\u0627\u0644\u0645\u0629 \u0645\u0646 \u0627\u0644\u0623\u0628\u0644\u0643\u064A\u0634\u0646.",
       followUp: "\u0627\u062D\u062C\u0632 \u0645\u062A\u0627\u0628\u0639\u0629 \u0645\u0639 \u0623\u062E\u0635\u0627\u0626\u064A \u0639\u0644\u0627\u062C \u0637\u0628\u064A\u0639\u064A \u0639\u0634\u0627\u0646 \u064A\u0623\u0643\u062F \u062F\u0647 \u0648\u064A\u0638\u0628\u0637 \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C.",
       record: "\u0645\u0644\u0641 \u0627\u0644\u0641\u062D\u0635",
       region: "\u0627\u0644\u0645\u0646\u0637\u0642\u0629",
@@ -6222,7 +6222,7 @@ Anything medical or program changes go through ${clin}.`
       causes: "\u0623\u0633\u0628\u0627\u0628 \u0645\u062D\u062A\u0645\u0644\u0629",
       movement: "\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062D\u0631\u0643\u0629",
       outcome: "\u0627\u0644\u0646\u062A\u064A\u062C\u0629",
-      reviewed: "\u0643\u0644 \u0641\u062D\u0635 \u0628\u064A\u0631\u0627\u062C\u0639\u0647 \u0623\u062E\u0635\u0627\u0626\u064A."
+      reviewed: "\u0645\u062A\u0635\u0645\u0645 \u0639\u0634\u0627\u0646 \u0623\u062E\u0635\u0627\u0626\u064A \u064A\u0642\u062F\u0631 \u064A\u0631\u0627\u062C\u0639 \u0643\u0644 \u0641\u062D\u0635."
     }
   };
   var AGE_CHIPS = [{ v: 20, en: "Under 30", ar: "\u0623\u0642\u0644 \u0645\u0646 30" }, { v: 38, en: "30 to 45", ar: "\u0645\u0646 30 \u0644\u0640 45" }, { v: 52, en: "46 to 60", ar: "\u0645\u0646 46 \u0644\u0640 60" }, { v: 68, en: "Over 60", ar: "\u0623\u0643\u0628\u0631 \u0645\u0646 60" }];
@@ -6599,7 +6599,7 @@ Anything medical or program changes go through ${clin}.`
       clinicianRole: "",
       avatarColor: "#2760D1",
       source: "self",
-      prescription: { maxPain: 5, notes: "Starter program from the self check-up. A PT will review and adjust it.", exercises: [] }
+      prescription: { maxPain: 5, notes: "Starter program from the self check-up. A PT should review and adjust it.", exercises: [] }
     });
     store.adoptGuest(p.id);
     store.setActivePatient(p.id);
@@ -6937,7 +6937,7 @@ Anything medical or program changes go through ${clin}.`
       cards: [
         { h: "Go to emergency (123) for", p: "Chest pain or trouble breathing. Sudden weakness of an arm, leg or face. Numbness around the groin or new loss of bladder or bowel control.", ar: "\u0631\u0648\u062D \u0627\u0644\u0637\u0648\u0627\u0631\u0626 (123) \u0644\u0648: \u0648\u062C\u0639 \u0641\u064A \u0627\u0644\u0635\u062F\u0631 \u0623\u0648 \u0635\u0639\u0648\u0628\u0629 \u0641\u064A \u0627\u0644\u0646\u0641\u0633\u060C \u0636\u0639\u0641 \u0645\u0641\u0627\u062C\u0626 \u0641\u064A \u062F\u0631\u0627\u0639 \u0623\u0648 \u0631\u062C\u0644 \u0623\u0648 \u0627\u0644\u0648\u0634\u060C \u062A\u0646\u0645\u064A\u0644 \u062D\u0648\u0627\u0644\u064A\u0646 \u0645\u0646\u0637\u0642\u0629 \u0627\u0644\u062D\u0648\u0636 \u0623\u0648 \u0645\u0634\u0643\u0644\u0629 \u062C\u062F\u064A\u062F\u0629 \u0641\u064A \u0627\u0644\u062A\u062D\u0643\u0645 \u0641\u064A \u0627\u0644\u0628\u0648\u0644 \u0623\u0648 \u0627\u0644\u0628\u0631\u0627\u0632." },
         { h: "See a doctor within a day or two for", p: "Fever with joint pain, a hot red swollen joint, pain after a bad fall, unexplained weight loss, or pain that is constant even at night.", ar: "\u0631\u0648\u062D \u0644\u062F\u0643\u062A\u0648\u0631 \u062E\u0644\u0627\u0644 \u064A\u0648\u0645 \u0623\u0648 \u0627\u062A\u0646\u064A\u0646 \u0644\u0648: \u0633\u062E\u0648\u0646\u064A\u0629 \u0645\u0639 \u0648\u062C\u0639 \u0645\u0641\u0627\u0635\u0644\u060C \u0645\u0641\u0635\u0644 \u0633\u062E\u0646 \u0648\u0645\u062D\u0645\u0631 \u0648\u0648\u0627\u0631\u0645\u060C \u0648\u062C\u0639 \u0628\u0639\u062F \u0648\u0642\u0639\u0629 \u062C\u0627\u0645\u062F\u0629\u060C \u062E\u0633\u0627\u0631\u0629 \u0648\u0632\u0646 \u0645\u0646 \u063A\u064A\u0631 \u0633\u0628\u0628\u060C \u0623\u0648 \u0648\u062C\u0639 \u0645\u0633\u062A\u0645\u0631 \u062D\u062A\u0649 \u0628\u0627\u0644\u0644\u064A\u0644." },
-        { h: "PhysioGuard watches for these", p: "If you mention any of these in the chat or check-up, the app stops your exercises and alerts your PT. You never get exercises for a red flag.", ar: "\u0644\u0648 \u0642\u0644\u062A \u0623\u064A \u062D\u0627\u062C\u0629 \u0645\u0646 \u062F\u0648\u0644 \u0641\u064A \u0627\u0644\u0634\u0627\u062A \u0623\u0648 \u0627\u0644\u0641\u062D\u0635\u060C \u0627\u0644\u0623\u0628\u0644\u0643\u064A\u0634\u0646 \u0628\u064A\u0648\u0642\u0641 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u0648\u064A\u0628\u0644\u063A \u0627\u0644\u0623\u062E\u0635\u0627\u0626\u064A. \u0639\u0645\u0631\u0643 \u0645\u0627 \u0647\u062A\u0627\u062E\u062F \u062A\u0645\u0627\u0631\u064A\u0646 \u0645\u0639 \u0639\u0644\u0627\u0645\u0629 \u062E\u0637\u0631." }
+        { h: "PhysioGuard watches for these", p: "If you mention any of these in the chat or check-up, the app stops your exercises and puts an alert on the clinic page. You never get exercises for a red flag.", ar: "\u0644\u0648 \u0642\u0644\u062A \u0623\u064A \u062D\u0627\u062C\u0629 \u0645\u0646 \u062F\u0648\u0644 \u0641\u064A \u0627\u0644\u0634\u0627\u062A \u0623\u0648 \u0627\u0644\u0641\u062D\u0635\u060C \u0627\u0644\u0623\u0628\u0644\u0643\u064A\u0634\u0646 \u0628\u064A\u0648\u0642\u0641 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u0648\u064A\u0633\u062C\u0644 \u062A\u0646\u0628\u064A\u0647 \u0641\u064A \u0635\u0641\u062D\u0629 \u0627\u0644\u0639\u064A\u0627\u062F\u0629. \u0639\u0645\u0631\u0643 \u0645\u0627 \u0647\u062A\u0627\u062E\u062F \u062A\u0645\u0627\u0631\u064A\u0646 \u0645\u0639 \u0639\u0644\u0627\u0645\u0629 \u062E\u0637\u0631." }
       ],
       quiz: { q: "Back pain plus new numbness around the groin means:", options: ["Do the exercises gently", "Emergency, call 123 or go now", "Wait a week"], correct: 1, explain: "This can be cauda equina syndrome. It is an emergency." }
     }
@@ -7463,12 +7463,12 @@ Anything medical or program changes go through ${clin}.`
       <button class="icon-btn" data-act="clear" title="Clear conversation">${icon("eraser")}</button>
       <button class="icon-btn" data-act="close" title="Close">${icon("x")}</button>
     </div>
-    ${openFlag ? `<div class="chat-stop">${icon("octagon-alert")}<div>Clinical stop active: pause all exercises. ${escapeHtml(p.clinician)} has been alerted and will contact you.</div></div>` : ""}
+    ${openFlag ? `<div class="chat-stop">${icon("octagon-alert")}<div>Clinical stop active: pause all exercises. An alert is on the clinic page. Do not wait for a reply: see a physiotherapist or doctor.</div></div>` : ""}
     <div class="chat-body" data-body>
       ${msgs.length ? "" : `<div class="msg assistant">Hi${firstName() ? ` ${escapeHtml(firstName())}` : ""}, I'm your PhysioGuard care assistant. Ask me about your exercises, your last session, or how you're feeling. \u0623\u0642\u062F\u0631 \u0623\u0631\u062F \u0639\u0644\u064A\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064A \u0643\u0645\u0627\u0646.
 
 <span class="text-xs muted">I can't diagnose or change your program. ${escapeHtml(p.clinician)} handles that.</span></div>`}
-      ${msgs.map((m) => `<div class="msg ${m.role} ${m.flagged ? "flagged" : ""} ${m.triage ? "triage" : ""}" ${isArabic(m.text) ? 'dir="rtl"' : ""}>${m.triage ? `<div class="font-extrabold mb-1" style="color:var(--bad)">${icon("siren")} Warning symptoms</div>` : ""}${fmt(m.text)}<div class="msg-meta">${fmtDateTime(m.ts)}${m.flagged ? ", sent to your PT" : ""}${m.engine === "gemini" ? ", Gemini" : m.engine === "offline" && m.role === "assistant" ? ", offline engine" : ""}</div>${m.note ? `<div class="msg-meta">${escapeHtml(m.note)}</div>` : ""}</div>`).join("")}
+      ${msgs.map((m) => `<div class="msg ${m.role} ${m.flagged ? "flagged" : ""} ${m.triage ? "triage" : ""}" ${isArabic(m.text) ? 'dir="rtl"' : ""}>${m.triage ? `<div class="font-extrabold mb-1" style="color:var(--bad)">${icon("siren")} Warning symptoms</div>` : ""}${fmt(m.text)}<div class="msg-meta">${fmtDateTime(m.ts)}${m.flagged ? ", on the clinic page" : ""}${m.engine === "gemini" ? ", Gemini" : m.engine === "offline" && m.role === "assistant" ? ", offline engine" : ""}</div>${m.note ? `<div class="msg-meta">${escapeHtml(m.note)}</div>` : ""}</div>`).join("")}
       ${busy ? '<div class="typing"><span></span><span></span><span></span></div>' : ""}
     </div>
     <div class="quick-row">${QUICK.map((q) => `<button class="quick" ${isArabic(q) ? 'dir="rtl"' : ""}>${escapeHtml(q)}</button>`).join("")}</div>
@@ -7655,7 +7655,7 @@ Anything medical or program changes go through ${clin}.`
     <div class="welcome">
       <div class="welcome-art">${dialSvg({ value: 118, target: 150, first: 64, dark: false })}</div>
       <h1 class="welcome-h">Physio that fits in your living room.</h1>
-      <p class="welcome-p">Describe what hurts, let the camera check how you move, and get the right first exercises today. A physiotherapist from the MSA clinics reviews every check-up.</p>
+      <p class="welcome-p">Describe what hurts, let the camera check how you move, and get the right first exercises today. It is designed so a physiotherapist can review every check-up.</p>
       <div class="flex flex-wrap gap-3 mt-6">
         <button class="btn btn-tape btn-lg" data-start-checkup>${icon("stethoscope")} Start my check-up</button>
         ${hasDemo ? `<button class="btn btn-ghost btn-lg" data-demo>${icon("user-round")} Explore with a demo patient</button>` : ""}
@@ -7715,7 +7715,7 @@ Anything medical or program changes go through ${clin}.`
       <div class="icon-wrap">${icon("octagon-alert", "w-6 h-6")}</div>
       <div class="flex-1">
         <div class="t">Pause your exercises</div>
-        <div class="mt-1 opacity-95 leading-relaxed">You reported warning symptoms (${escapeHtml((a.detail?.matched || []).join(", "))}) on ${fmtDateTime(a.createdAt)}. ${escapeHtml(p.clinician)} has been alerted. Please do not exercise until they contact you. If symptoms get worse, call 123 or go to the nearest emergency department.</div>
+        <div class="mt-1 opacity-95 leading-relaxed">You reported warning symptoms (${escapeHtml((a.detail?.matched || []).join(", "))}) on ${fmtDateTime(a.createdAt)}. The alert is on the clinic page for ${escapeHtml(p.clinician)}. Do not exercise until a physiotherapist or doctor has checked you, and do not wait for a call from this app. If symptoms get worse, call 123 or go to the nearest emergency department.</div>
       </div>
     </div>`;
     refreshIcons(host2);

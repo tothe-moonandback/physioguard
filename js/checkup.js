@@ -39,10 +39,10 @@ const T = {
     learn: 'Open Learn',
     restart: 'Start a new check-up',
     stopTitle: 'Stop. Please get checked today',
-    stopBody: "What you described can be a sign of something that needs a doctor's exam, so I won't give you exercises. If it is severe or getting worse fast, call 123 or go to the nearest emergency department. A PT at the clinic has been notified.",
+    stopBody: "What you described can be a sign of something that needs a doctor's exam, so I won't give you exercises. If it is severe or getting worse fast, call 123 or go to the nearest emergency department. Your answers are saved on the clinic page, but do not wait for a call from this app.",
     followUp: 'Please book a follow-up with a physiotherapist to confirm this and adjust the program.',
     record: 'Your check-up', region: 'Area', sideL: 'Side', causes: 'Possible causes', movement: 'Movement test', outcome: 'Result',
-    reviewed: 'A PT reviews every self check-up.',
+    reviewed: 'Designed so a PT can review every self check-up.',
   },
   ar: {
     hello: 'أهلًا، أنا مساعد الفحص في PhysioGuard. احكيلي حاسس بإيه وفين بالظبط، بكلامك العادي. عربي أو إنجليزي أو فرانكو، كله ماشي.',
@@ -72,10 +72,10 @@ const T = {
     learn: 'افتح التعلم',
     restart: 'ابدأ فحص جديد',
     stopTitle: 'وقف. لازم تكشف النهارده',
-    stopBody: 'اللي بتوصفه ممكن يكون علامة لحاجة محتاجة كشف دكتور، فمش هديك تمارين. لو الموضوع شديد أو بيزيد بسرعة، كلم 123 أو روح أقرب طوارئ. وبلغنا أخصائي في العيادة.',
+    stopBody: 'اللي بتوصفه ممكن يكون علامة لحاجة محتاجة كشف دكتور، فمش هديك تمارين. لو الموضوع شديد أو بيزيد بسرعة، كلم 123 أو روح أقرب طوارئ. إجاباتك اتسجلت في صفحة العيادة، بس ماتستناش مكالمة من الأبلكيشن.',
     followUp: 'احجز متابعة مع أخصائي علاج طبيعي عشان يأكد ده ويظبط البرنامج.',
     record: 'ملف الفحص', region: 'المنطقة', sideL: 'الجنب', causes: 'أسباب محتملة', movement: 'اختبار الحركة', outcome: 'النتيجة',
-    reviewed: 'كل فحص بيراجعه أخصائي.',
+    reviewed: 'متصمم عشان أخصائي يقدر يراجع كل فحص.',
   },
 };
 
@@ -400,7 +400,7 @@ function ensurePatient(name) {
     clinicianRole: '',
     avatarColor: '#2760D1',
     source: 'self',
-    prescription: { maxPain: 5, notes: 'Starter program from the self check-up. A PT will review and adjust it.', exercises: [] },
+    prescription: { maxPain: 5, notes: 'Starter program from the self check-up. A PT should review and adjust it.', exercises: [] },
   });
   store.adoptGuest(p.id);
   store.setActivePatient(p.id);

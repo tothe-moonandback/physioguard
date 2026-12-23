@@ -317,10 +317,10 @@ export function openAuthPage() {
     <div class="auth-wrap">
       <div class="auth-art">
         <h1>Your rehab, in your pocket.</h1>
-        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and lets your physiotherapist follow you between visits.</p>
+        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and is designed so your physiotherapist can follow you between visits.</p>
         <ul class="cue-list mt-6" style="max-width:46ch">
           <li><span class="n">1</span>Camera video never leaves your device. Only angles and scores are saved.</li>
-          <li><span class="n">2</span>Only you and the MSA clinic staff can see your data.</li>
+          <li><span class="n">2</span>Only you and approved clinic accounts can see your data.</li>
           <li><span class="n">3</span>No account? Guest mode keeps everything on this device.</li>
         </ul>
       </div>

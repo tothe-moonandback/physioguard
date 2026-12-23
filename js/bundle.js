@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.0.1";
+  var APP_VERSION = "3.1.0";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -219,6 +219,19 @@
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
+  }
+  function scrollToTop() {
+    document.querySelector("main.main")?.scrollTo({ top: 0 });
+    window.scrollTo(0, 0);
+  }
+  function lockZoom() {
+    ["gesturestart", "gesturechange"].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+    document.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("focusout", () => setTimeout(() => {
+      if (window.matchMedia("(max-width: 760px)").matches && !document.activeElement?.matches("input, textarea, select")) window.scrollTo(0, 0);
+    }, 60));
   }
 
   // js/exercises.js
@@ -1008,9 +1021,9 @@
     const legs2 = {};
     [["L", 1, o.kneeL], ["R", -1, o.kneeR]].forEach(([s, sg, knee]) => {
       const phi = 180 - knee;
-      const share = o.thighShare ?? 0.55;
-      const phs = rad(phi * (1 - share));
-      const pht = rad(phi * share);
+      const share2 = o.thighShare ?? 0.55;
+      const phs = rad(phi * (1 - share2));
+      const pht = rad(phi * share2);
       const ankle = v(sg * DIM.ankleHalf, 0.86, 0);
       let kneeP = add(ankle, scale(v(0, -Math.cos(phs), -Math.sin(phs)), DIM.shin));
       kneeP = v(kneeP.x - sg * o.valgus * 0.075, kneeP.y, kneeP.z);
@@ -2310,12 +2323,12 @@
     {
       id: "pt_omar",
       code: "MSA-7K2Q",
-      name: "Omar Khaled",
+      name: "Mariam Khaled",
       age: 34,
-      sex: "Male",
+      sex: "Female",
       condition: "Right rotator cuff tendinopathy (post-subacromial decompression, week 6)",
       side: "right",
-      clinician: "Nour El-Sayed",
+      clinician: "Mariam El-Sayed",
       clinicianRole: "PT Intern, Level 4",
       avatarColor: "var(--cobalt)",
       attendance: 0.86,
@@ -2339,12 +2352,12 @@
     {
       id: "pt_salma",
       code: "MSA-4SH9",
-      name: "Salma Hassan",
+      name: "Mariam Hassan",
       age: 52,
       sex: "Female",
       condition: "Left knee osteoarthritis (Kellgren-Lawrence grade II), quadriceps weakness",
       side: "left",
-      clinician: "Karim Mostafa",
+      clinician: "Mariam Mostafa",
       clinicianRole: "PT Intern, Level 4",
       avatarColor: "#6A4BC4",
       attendance: 0.72,
@@ -2366,12 +2379,12 @@
     {
       id: "pt_youssef",
       code: "MSA-Y3A8",
-      name: "Youssef Adel",
+      name: "Mariam Adel",
       age: 61,
-      sex: "Male",
+      sex: "Female",
       condition: "Right elbow stiffness after distal humerus fracture (4 weeks post cast removal)",
       side: "right",
-      clinician: "Hana Farouk",
+      clinician: "Mariam Farouk",
       clinicianRole: "PT Intern, Level 3",
       avatarColor: "#B26A00",
       attendance: 0.8,
@@ -2482,7 +2495,7 @@
               status: "reviewed",
               reviewedAt: new Date(date.getTime() + 5 * 36e5).toISOString(),
               reviewNote: "Called patient. Reduced range to 70\xB0 for 2 days, pain settled. Resume full ROM.",
-              reviewer: "Nour El-Sayed"
+              reviewer: "Mariam El-Sayed"
             });
           }
         });
@@ -2503,7 +2516,7 @@
       status: "reviewed",
       reviewedAt: new Date(gateDate.getTime() + 14 * 36e5).toISOString(),
       reviewNote: "Patient slept on the arm. Advised rest + ice 15 min, resumed next day without issue.",
-      reviewer: "Hana Farouk"
+      reviewer: "Mariam Farouk"
     });
     const flagDate = new Date(now.getTime() - 864e5);
     flagDate.setHours(21, 37, 0, 0);
@@ -2520,14 +2533,14 @@
       status: "open"
     });
     chats.pt_salma = [
-      { id: "msg_seed_1", role: "assistant", text: "Hi Salma, I am your PhysioGuard care assistant. How is your knee feeling today?", ts: new Date(flagDate.getTime() - 6e4).toISOString() },
+      { id: "msg_seed_1", role: "assistant", text: "Hello, I am your PhysioGuard care assistant. How is your knee feeling today?", ts: new Date(flagDate.getTime() - 6e4).toISOString() },
       { id: "msg_seed_2", role: "user", text: salmaMsg, ts: flagDate.toISOString(), flagged: true },
       {
         id: "msg_seed_3",
         role: "assistant",
         triage: true,
         ts: new Date(flagDate.getTime() + 2e3).toISOString(),
-        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Karim Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
+        text: "STOP your exercises for now. Sharp shooting pain with numbness can be a sign that needs a clinician to check it. I have alerted your MSA PT student (Mariam Mostafa) right away. If symptoms get worse, you develop calf swelling or redness, or you cannot bear weight, go to the nearest emergency department."
       }
     ];
     const ago = (days, h = 10) => {
@@ -2538,7 +2551,7 @@
     patients.push({
       id: "pt_laila",
       code: "MSA-L4SQ",
-      name: "Laila Samir",
+      name: "Mariam Samir",
       age: 29,
       sex: "Female",
       condition: "Self check-up: shoulder, possible rotator cuff related shoulder pain (impingement)",
@@ -2609,6 +2622,25 @@
     };
     return { ...state, ...demoPictures(state), practicals: [] };
   }
+  var OLD_DEMO = { pt_omar: ["Omar Khaled", "Mariam Khaled"], pt_salma: ["Salma Hassan", "Mariam Hassan"], pt_youssef: ["Youssef Adel", "Mariam Adel"], pt_laila: ["Laila Samir", "Mariam Samir"] };
+  var OLD_STAFF = { "Nour El-Sayed": "Mariam El-Sayed", "Karim Mostafa": "Mariam Mostafa", "Hana Farouk": "Mariam Farouk" };
+  function renameOldDemo(state) {
+    (state.patients || []).forEach((p) => {
+      const pair = OLD_DEMO[p.id];
+      if (!pair) return;
+      if (p.name === pair[0]) {
+        p.name = pair[1];
+        p.sex = "Female";
+      }
+      if (OLD_STAFF[p.clinician]) p.clinician = OLD_STAFF[p.clinician];
+    });
+    (state.alerts || []).forEach((a) => {
+      if (String(a.id).startsWith("alert_seed") && OLD_STAFF[a.reviewer]) a.reviewer = OLD_STAFF[a.reviewer];
+    });
+    (state.chats?.pt_salma || []).forEach((m) => {
+      if (String(m.id).startsWith("msg_seed")) m.text = m.text.replace("Hi Salma,", "Hello,").replace("Karim Mostafa", "Mariam Mostafa");
+    });
+  }
   function demoPictures(state) {
     const snapshots = [];
     const bodyScans = [];
@@ -2644,6 +2676,8 @@
   }
 
   // js/store.js
+  var GUEST_ID = "guest";
+  var SAMPLE_ID = "pt_sample";
   var CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   var Store = class {
     constructor() {
@@ -2729,9 +2763,30 @@
       this._persist();
       this._emit(reason);
     }
+    /** The example patient's records for SAMPLE_ID, otherwise the real saved state. */
+    _src(patientId) {
+      if (patientId !== SAMPLE_ID) return this.state;
+      if (!this._sample) this._sample = JSON.parse(JSON.stringify(buildSeedState()).replaceAll("pt_omar", SAMPLE_ID));
+      return this._sample;
+    }
+    get samplePatient() {
+      return this._src(SAMPLE_ID).patients.find((p) => p.id === SAMPLE_ID);
+    }
+    /** Moves what a visitor saved before their check-up to their new patient record. */
+    adoptGuest(patientId) {
+      ["painMaps", "painLogs", "proms", "postureChecks", "bodyScans", "snapshots"].forEach((k) => (this.state[k] || []).forEach((r) => {
+        if (r.patientId === GUEST_ID) r.patientId = patientId;
+      }));
+      if (this.state.lessons[GUEST_ID]) {
+        this.state.lessons[patientId] = { ...this.state.lessons[GUEST_ID], ...this.state.lessons[patientId] || {} };
+        delete this.state.lessons[GUEST_ID];
+      }
+      this.commit("patient");
+    }
     /** Adds collections introduced after v1 so older saved data keeps working. */
     _migrate() {
       const st2 = this.state;
+      renameOldDemo(st2);
       ["painLogs", "alerts", "evalPose", "evalChat", "screenings", "painMaps", "proms", "gonioTrials", "caseAttempts", "postureChecks", "practicals"].forEach((k) => {
         if (!Array.isArray(st2[k])) st2[k] = [];
       });
@@ -2777,7 +2832,7 @@
       return r;
     }
     getRecords(kind, patientId) {
-      return (this.state[kind] || []).filter((r) => !patientId || r.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
+      return (this._src(patientId)[kind] || []).filter((r) => !patientId || r.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
     }
     updateRecord(kind, id, patch) {
       const r = (this.state[kind] || []).find((x) => x.id === id);
@@ -2787,7 +2842,7 @@
       return r;
     }
     getLessons(patientId) {
-      return this.state.lessons[patientId] || {};
+      return this._src(patientId).lessons[patientId] || {};
     }
     setLesson(patientId, lessonId, patch) {
       const all = this.state.lessons[patientId] || (this.state.lessons[patientId] = {});
@@ -2807,7 +2862,7 @@
       return this.state.patients;
     }
     getPatient(id) {
-      return this.state.patients.find((p) => p.id === id) || null;
+      return (id === SAMPLE_ID ? [this.samplePatient] : this.state.patients).find((p) => p.id === id) || null;
     }
     getPatientByCode(code) {
       const c = String(code || "").trim().toUpperCase().replace(/\s+/g, "");
@@ -2850,7 +2905,7 @@
     }
     // ---------- Sessions & pain ----------
     getSessions(patientId) {
-      return this.state.sessions.filter((s) => !patientId || s.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
+      return this._src(patientId).sessions.filter((s) => !patientId || s.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
     }
     addSession(session2) {
       const s = { id: uid("ses"), date: (/* @__PURE__ */ new Date()).toISOString(), ...session2 };
@@ -2865,7 +2920,7 @@
       return e;
     }
     getPainLogs(patientId) {
-      return this.state.painLogs.filter((l) => !patientId || l.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
+      return this._src(patientId).painLogs.filter((l) => !patientId || l.patientId === patientId).sort((a, b) => new Date(a.date) - new Date(b.date));
     }
     // ---------- Alerts ----------
     addAlert(alert) {
@@ -2920,16 +2975,16 @@
     }
     // ---------- Evaluation logger ----------
     addPoseTrial(t) {
-      const row = { id: uid("pt"), ts: (/* @__PURE__ */ new Date()).toISOString(), ...t };
-      this.state.evalPose.push(row);
+      const row2 = { id: uid("pt"), ts: (/* @__PURE__ */ new Date()).toISOString(), ...t };
+      this.state.evalPose.push(row2);
       this.commit("eval");
-      return row;
+      return row2;
     }
     addChatTrial(t) {
-      const row = { id: uid("ct"), ts: (/* @__PURE__ */ new Date()).toISOString(), ...t };
-      this.state.evalChat.push(row);
+      const row2 = { id: uid("ct"), ts: (/* @__PURE__ */ new Date()).toISOString(), ...t };
+      this.state.evalChat.push(row2);
       this.commit("eval");
-      return row;
+      return row2;
     }
     deleteTrial(kind, id) {
       const key = kind === "pose" ? "evalPose" : "evalChat";
@@ -4799,6 +4854,397 @@
     });
   }
 
+  // js/auth.js
+  var AUTH_KEY = "physioguard.auth.v1";
+  var GUEST_KEY = "physioguard.guest.v1";
+  var USERS_TABLE = "physioguard_users";
+  var STAFF_TABLE = "physioguard_staff";
+  var session = null;
+  var slot = null;
+  var pushTimer = null;
+  var ownerHashes = /* @__PURE__ */ new Map();
+  function cfg() {
+    const supabaseUrl = store.settings.supabaseUrl || PUBLIC_SUPABASE_URL;
+    const supabaseKey = store.settings.supabaseKey || PUBLIC_SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseKey) return null;
+    return { base: supabaseUrl.replace(/\/+$/, ""), key: supabaseKey.trim() };
+  }
+  function authConfigured() {
+    return !!cfg();
+  }
+  function currentUser() {
+    return session?.user || null;
+  }
+  function isStaff() {
+    return !!session?.staff;
+  }
+  function save() {
+    if (session) localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+    else localStorage.removeItem(AUTH_KEY);
+  }
+  async function api(path, { method = "GET", body, token: token2, headers: headers2 = {} } = {}) {
+    const c = cfg();
+    if (!c) throw new Error("Supabase is not configured");
+    const res = await fetch(`${c.base}${path}`, {
+      method,
+      headers: { apikey: c.key, Authorization: `Bearer ${token2 || c.key}`, "Content-Type": "application/json", ...headers2 },
+      body: body === void 0 ? void 0 : JSON.stringify(body)
+    });
+    const txt = await res.text();
+    let data = null;
+    try {
+      data = txt ? JSON.parse(txt) : null;
+    } catch {
+      data = txt;
+    }
+    if (!res.ok) {
+      const msg = data?.error_description || data?.msg || data?.message || data?.error || `HTTP ${res.status}`;
+      throw new Error(typeof msg === "string" ? msg : `HTTP ${res.status}`);
+    }
+    return data;
+  }
+  function userFrom(u) {
+    const md = u.user_metadata || {};
+    return { id: u.id, email: u.email, name: md.full_name || md.name || (u.email || "").split("@")[0], avatar: md.avatar_url || md.picture || "" };
+  }
+  async function token() {
+    if (!session) return null;
+    if (Date.now() / 1e3 > (session.expires_at || 0) - 60) {
+      try {
+        const d = await api("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: session.refresh_token } });
+        session = { ...session, access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1e3) + (d.expires_in || 3600) };
+        save();
+      } catch (err) {
+        console.warn("Session refresh failed", err);
+        await signOut({ quiet: true });
+        toast("Your session expired. Please sign in again.", "warning");
+        return null;
+      }
+    }
+    return session.access_token;
+  }
+  async function startSession(d) {
+    const u = d.user || await api("/auth/v1/user", { token: d.access_token });
+    session = { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1e3) + (Number(d.expires_in) || 3600), user: userFrom(u), staff: false };
+    try {
+      const rows = await api(`/rest/v1/${STAFF_TABLE}?user_id=eq.${session.user.id}&select=user_id,name`, { token: session.access_token });
+      session.staff = Array.isArray(rows) && rows.length > 0;
+      if (session.staff && rows[0].name) session.user.name = rows[0].name;
+    } catch {
+      session.staff = false;
+    }
+    save();
+    await loadUserData();
+  }
+  async function initAuth() {
+    const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    if (h.get("access_token") && cfg()) {
+      history.replaceState(null, "", location.pathname + location.search);
+      try {
+        await startSession({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: h.get("expires_in") });
+        toast(`Signed in as ${session.user.name}`, "success");
+      } catch (err) {
+        toast(`Sign-in failed: ${err.message}`, "error", 6e3);
+      }
+    } else if (h.get("error_description")) {
+      history.replaceState(null, "", location.pathname + location.search);
+      toast(`Sign-in failed: ${h.get("error_description")}`, "error", 6e3);
+    } else {
+      try {
+        session = JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
+      } catch {
+        session = null;
+      }
+      if (session && cfg()) {
+        const t = await token();
+        if (t) {
+          try {
+            await loadUserData();
+          } catch (err) {
+            console.warn(err);
+          }
+        }
+      }
+    }
+    renderSlot();
+    store.subscribe((reason) => {
+      if (!session || ["ui", "nav", "settings", "cloud", "external", "replace"].includes(reason)) return;
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => pushUserData().catch((err) => console.warn("Account sync failed", err)), 1200);
+    });
+  }
+  function emptyState() {
+    const s = buildSeedState();
+    return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], practicals: [], snapshots: [], bodyScans: [], ui: { role: "patient", onboarded: false, section: { patient: "checkup", clinician: "overview" } } };
+  }
+  function docFor(state, ownerId, strict = false) {
+    const ids = new Set(state.patients.filter((p) => (strict ? p.ownerId : p.ownerId || ownerId) === ownerId).map((p) => p.id));
+    if (!strict) ids.add(GUEST_ID);
+    const by = (arr) => (arr || []).filter((r) => ids.has(r.patientId));
+    const keyed = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ids.has(k)));
+    return {
+      version: 2,
+      patients: state.patients.filter((p) => ids.has(p.id)).map((p) => ({ ...p, ownerId })),
+      sessions: by(state.sessions),
+      painLogs: by(state.painLogs),
+      alerts: by(state.alerts),
+      screenings: by(state.screenings),
+      painMaps: by(state.painMaps),
+      proms: by(state.proms),
+      postureChecks: by(state.postureChecks),
+      snapshots: by(state.snapshots),
+      bodyScans: by(state.bodyScans),
+      chats: keyed(state.chats),
+      lessons: keyed(state.lessons)
+    };
+  }
+  async function loadUserData() {
+    const t = await token();
+    if (!t) return;
+    if (!localStorage.getItem(GUEST_KEY)) localStorage.setItem(GUEST_KEY, localStorage.getItem(STORAGE_KEY) || "");
+    if (session.staff) {
+      await pullAllPatients({ quiet: true });
+      return;
+    }
+    const rows = await api(`/rest/v1/${USERS_TABLE}?user_id=eq.${session.user.id}&select=doc`, { token: t });
+    const base = emptyState();
+    if (rows.length && rows[0].doc) {
+      const d = rows[0].doc;
+      Object.assign(base, d);
+      base.ui = { ...base.ui, onboarded: (d.patients || []).length > 0, role: "patient", activePatientId: d.patients?.[0]?.id, section: { patient: (d.patients || []).length ? "today" : "checkup", clinician: "overview" } };
+    }
+    store.state = base;
+    store.ui = { ...store.ui, ...base.ui };
+    store.replaceState(base, "replace");
+    window.dispatchEvent(new CustomEvent("pg:set-role", { detail: "patient" }));
+  }
+  async function pushUserData() {
+    const t = await token();
+    if (!t) return;
+    if (session.staff) {
+      const owners = new Set(store.state.patients.map((p) => p.ownerId).filter(Boolean));
+      for (const owner of owners) {
+        const doc2 = docFor(store.state, owner, true);
+        const hash = JSON.stringify(doc2);
+        if (ownerHashes.get(owner) === hash) continue;
+        await api(`/rest/v1/${USERS_TABLE}?user_id=eq.${owner}`, { method: "PATCH", token: t, body: { doc: doc2, updated_at: (/* @__PURE__ */ new Date()).toISOString() }, headers: { Prefer: "return=minimal" } });
+        ownerHashes.set(owner, hash);
+      }
+      return;
+    }
+    const doc = docFor(store.state, session.user.id);
+    await api(`/rest/v1/${USERS_TABLE}?on_conflict=user_id`, { method: "POST", token: t, body: [{ user_id: session.user.id, doc, updated_at: (/* @__PURE__ */ new Date()).toISOString() }], headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+  }
+  async function pullAllPatients({ quiet = false } = {}) {
+    const t = await token();
+    if (!t || !session.staff) throw new Error("Only clinic staff accounts can load patient accounts");
+    const rows = await api(`/rest/v1/${USERS_TABLE}?select=user_id,doc,updated_at`, { token: t });
+    const st2 = store.state;
+    let added = 0;
+    rows.forEach(({ user_id: owner, doc }) => {
+      if (!doc || !Array.isArray(doc.patients)) return;
+      const ids = new Set(doc.patients.map((p) => p.id));
+      st2.patients = st2.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
+      ["sessions", "painLogs", "alerts", "screenings", "painMaps", "proms", "postureChecks", "snapshots", "bodyScans"].forEach((k) => {
+        st2[k] = (st2[k] || []).filter((r) => !ids.has(r.patientId)).concat((doc[k] || []).filter((r) => ids.has(r.patientId)));
+      });
+      ["chats", "lessons"].forEach((k) => {
+        st2[k] = { ...st2[k] || {}, ...doc[k] || {} };
+      });
+      ownerHashes.set(owner, JSON.stringify(docFor(st2, owner, true)));
+      added += doc.patients.length;
+    });
+    st2.alerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    store.commit("cloud");
+    if (!quiet) toast(`Loaded ${added} patient${added === 1 ? "" : "s"} from ${rows.length} account${rows.length === 1 ? "" : "s"}`, "success");
+    return added;
+  }
+  function signInWithGoogle() {
+    const c = cfg();
+    if (!c) {
+      toast("Add your Supabase project in Settings first", "warning");
+      return;
+    }
+    if (!location.protocol.startsWith("http")) {
+      toast("Google sign-in needs the app on localhost or a website, not a double-clicked file", "warning", 6e3);
+      return;
+    }
+    const redirect = location.origin + location.pathname;
+    location.href = `${c.base}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
+  }
+  async function signInWithEmail(email, password) {
+    const d = await api("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
+    await startSession(d);
+  }
+  async function signUpWithEmail(email, password, name) {
+    const d = await api("/auth/v1/signup", { method: "POST", body: { email, password, data: { full_name: name } } });
+    if (d.access_token) {
+      await startSession(d);
+      return "signed_in";
+    }
+    return "confirm_email";
+  }
+  async function signOut({ quiet = false } = {}) {
+    const t = session?.access_token;
+    try {
+      if (t && cfg()) await api("/auth/v1/logout", { method: "POST", token: t });
+    } catch {
+    }
+    session = null;
+    save();
+    ownerHashes.clear();
+    const guest = localStorage.getItem(GUEST_KEY);
+    localStorage.removeItem(GUEST_KEY);
+    let next = null;
+    try {
+      next = guest ? JSON.parse(guest) : null;
+    } catch {
+      next = null;
+    }
+    if (!next || !Array.isArray(next.patients)) next = buildSeedState();
+    store.replaceState(next, "replace");
+    store.ui = { ...store.ui, ...next.ui || {} };
+    renderSlot();
+    window.dispatchEvent(new CustomEvent("pg:set-role", { detail: store.ui.role || "patient" }));
+    if (!quiet) toast("Signed out. Back to guest mode on this device.", "info");
+  }
+  function mountAccount(el) {
+    slot = el;
+    renderSlot();
+    initAuth().catch((err) => console.warn("Auth init failed", err));
+  }
+  function firstName() {
+    return (session?.user?.name || "").trim().split(/\s+/)[0];
+  }
+  function renderHello() {
+    const el = document.getElementById("mast-hello");
+    if (!el) return;
+    const name = firstName();
+    el.textContent = name ? `Hi, ${name}` : "PhysioGuard";
+    el.classList.toggle("is-brand", !name);
+  }
+  function renderSlot() {
+    renderHello();
+    if (!slot) return;
+    const u = currentUser();
+    if (u) {
+      slot.innerHTML = `<button class="account-chip" data-acct title="${escapeHtml(u.email || "")}">${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" referrerpolicy="no-referrer" />` : `<span class="avatar avatar-sm" style="background:var(--cobalt);width:32px;height:32px;font-size:12px">${escapeHtml(u.name.slice(0, 2).toUpperCase())}</span>`}<span class="acct-name">${escapeHtml(u.name)}${isStaff() ? ' <span class="badge badge-slate">Clinic staff</span>' : ""}</span></button>`;
+      slot.querySelector("[data-acct]").addEventListener("click", accountMenu);
+    } else {
+      slot.innerHTML = `<button class="btn btn-dark btn-sm" data-signin>${icon("log-in")} <span class="acct-name">Sign in</span></button>`;
+      slot.querySelector("[data-signin]").addEventListener("click", openAuthPage);
+    }
+    refreshIcons(slot);
+  }
+  async function accountMenu() {
+    const u = currentUser();
+    const body = document.createElement("div");
+    body.innerHTML = `
+    <div class="flex items-center gap-3 mb-4">${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:50%" />` : ""}<div><div class="font-semibold text-lg">${escapeHtml(u.name)}</div><div class="text-sm muted">${escapeHtml(u.email || "")}</div></div></div>
+    <p class="text-sm">${isStaff() ? "Clinic staff account. You can load every patient account into the dashboard." : "Your check-ups, exercises and progress are saved to your account and follow you to any device."}</p>
+    ${isStaff() ? `<button class="btn btn-ghost" data-pull>${icon("download-cloud")} Load patient accounts now</button>` : ""}`;
+    const footer = document.createElement("div");
+    footer.className = "flex justify-between gap-2 w-full";
+    footer.innerHTML = `<button class="btn btn-ghost" data-c>Close</button><button class="btn btn-soft-danger" data-out>${icon("log-out")} Sign out</button>`;
+    const m = openModal({ title: `${icon("user-round")} Account`, body, footer, size: "sm" });
+    footer.querySelector("[data-c]").addEventListener("click", m.close);
+    footer.querySelector("[data-out]").addEventListener("click", async () => {
+      m.close();
+      if (await confirmDialog({ title: "Sign out?", message: "Your data stays safe in your account. This device goes back to guest mode.", confirmText: "Sign out" })) signOut();
+    });
+    body.querySelector("[data-pull]")?.addEventListener("click", async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        await pullAllPatients();
+      } catch (err) {
+        toast(err.message, "error");
+      } finally {
+        m.close();
+      }
+    });
+    refreshIcons(body);
+  }
+  function openAuthPage() {
+    const main = document.querySelector("main.main");
+    const page = document.createElement("section");
+    page.className = "page auth-page";
+    const ready = authConfigured();
+    page.innerHTML = `
+    <div class="auth-wrap">
+      <div class="auth-art">
+        <h1>Your rehab, in your pocket.</h1>
+        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and lets your physiotherapist follow you between visits.</p>
+        <ul class="cue-list mt-6" style="max-width:46ch">
+          <li><span class="n">1</span>Camera video never leaves your device. Only angles and scores are saved.</li>
+          <li><span class="n">2</span>Only you and the MSA clinic staff can see your data.</li>
+          <li><span class="n">3</span>No account? Guest mode keeps everything on this device.</li>
+        </ul>
+      </div>
+      <div class="auth-card">
+        <div class="tabs pills mb-5"><button class="tab active" data-m="in">Sign in</button><button class="tab" data-m="up">Create account</button></div>
+        ${ready ? "" : `<div class="info-banner mb-4">${icon("info", "mt-0.5")}<div>Accounts need the clinic's Supabase project. Ask the admin, or add it under Settings. Until then you can continue as a guest.</div></div>`}
+        <button class="btn btn-google" data-google ${ready ? "" : "disabled"}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>
+        <div class="or-rule">or with email</div>
+        <form class="flex flex-col gap-3" data-form>
+          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" placeholder="e.g. Mariam" /></div>
+          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" placeholder="mariam@example.com" required /></div>
+          <div class="field"><label class="label" for="au-pass">Password</label><input id="au-pass" class="input" type="password" data-pass autocomplete="current-password" minlength="6" required /></div>
+          <button class="btn btn-primary btn-lg" type="submit" data-submit ${ready ? "" : "disabled"}>Sign in</button>
+        </form>
+        <button class="btn btn-ghost btn-block mt-4" data-guest>${icon("arrow-left")} Continue as guest</button>
+      </div>
+    </div>`;
+    const views = Array.from(main.querySelectorAll(":scope > section.page"));
+    const hidden2 = views.filter((v2) => !v2.hidden);
+    hidden2.forEach((v2) => {
+      v2.hidden = true;
+    });
+    main.appendChild(page);
+    scrollToTop();
+    refreshIcons(page);
+    let modeUp = false;
+    const close = () => {
+      page.remove();
+      hidden2.forEach((v2) => {
+        v2.hidden = false;
+      });
+    };
+    page.querySelector("[data-guest]").addEventListener("click", close);
+    page.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
+      modeUp = b.dataset.m === "up";
+      page.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("active", x === b));
+      page.querySelector("[data-name-field]").hidden = !modeUp;
+      page.querySelector("[data-submit]").textContent = modeUp ? "Create account" : "Sign in";
+      page.querySelector("[data-pass]").autocomplete = modeUp ? "new-password" : "current-password";
+    }));
+    page.querySelector("[data-google]").addEventListener("click", signInWithGoogle);
+    page.querySelector("[data-form]").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = page.querySelector("[data-submit]");
+      btn.disabled = true;
+      const email = page.querySelector("[data-email]").value.trim();
+      const pass = page.querySelector("[data-pass]").value;
+      try {
+        if (modeUp) {
+          const r = await signUpWithEmail(email, pass, page.querySelector("[data-name]").value.trim());
+          if (r === "confirm_email") {
+            toast("Check your inbox to confirm your email, then sign in", "info", 7e3);
+            btn.disabled = false;
+            return;
+          }
+        } else {
+          await signInWithEmail(email, pass);
+        }
+        close();
+        renderSlot();
+        toast(`Signed in as ${currentUser().name}`, "success");
+      } catch (err) {
+        toast(err.message, "error", 6e3);
+        btn.disabled = false;
+      }
+    });
+  }
+
   // js/chatbot.js
   var RED_FLAGS = [
     { label: "sharp / shooting pain", re: /\b(sharp|shooting|stabbing|searing)\s+(\w+\s+)?(pain|ache)\b|\bshooting\b/i },
@@ -5094,7 +5540,7 @@ Your most common mistake here: **${topErr.label}** (${errs[0][1]}x). Fix: ${topE
     const ar = isArabic(text);
     const intent = INTENTS.find((i) => i.re.test(text))?.id || null;
     const exId = detectExercise(text);
-    const name = patient.name.split(" ")[0];
+    const name = firstName();
     const clin = patient.clinician;
     const maxPain = patient.prescription.maxPain;
     if (intent === "diagnosis") {
@@ -5179,7 +5625,7 @@ A rep only counts when you reach the target angle and return fully to the start 
     if (intent === "greeting") {
       return {
         intent,
-        text: ar ? `\u0623\u0647\u0644\u0627\u064B \u064A\u0627 ${name}\u060C \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F PhysioGuard. \u0623\u0642\u062F\u0631 \u0623\u0634\u0631\u062D\u0644\u0643 \u062A\u0645\u0627\u0631\u064A\u0646\u0643\u060C \u0623\u062D\u0644\u0644\u0643 \u0622\u062E\u0631 \u062C\u0644\u0633\u0629\u060C \u0623\u0648 \u0623\u0633\u0627\u0639\u062F\u0643 \u0644\u0648 \u0639\u0646\u062F\u0643 \u0623\u0644\u0645. \u0639\u0627\u0645\u0644 \u0625\u064A\u0647 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647\u061F` : `Hi ${name}, I'm your PhysioGuard care assistant. I can explain your exercises, review your last session, or help if something hurts. How are you feeling today?`
+        text: ar ? `\u0623\u0647\u0644\u0627\u064B${name ? ` \u064A\u0627 ${name}` : ""}\u060C \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F PhysioGuard. \u0623\u0642\u062F\u0631 \u0623\u0634\u0631\u062D\u0644\u0643 \u062A\u0645\u0627\u0631\u064A\u0646\u0643\u060C \u0623\u062D\u0644\u0644\u0643 \u0622\u062E\u0631 \u062C\u0644\u0633\u0629\u060C \u0623\u0648 \u0623\u0633\u0627\u0639\u062F\u0643 \u0644\u0648 \u0639\u0646\u062F\u0643 \u0623\u0644\u0645. \u0639\u0627\u0645\u0644 \u0625\u064A\u0647 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647\u061F` : `Hi${name ? ` ${name}` : ""}, I'm your PhysioGuard care assistant. I can explain your exercises, review your last session, or help if something hurts. How are you feeling today?`
       };
     }
     return {
@@ -5683,384 +6129,6 @@ Anything medical or program changes go through ${clin}.`
     });
   }
 
-  // js/auth.js
-  var AUTH_KEY = "physioguard.auth.v1";
-  var GUEST_KEY = "physioguard.guest.v1";
-  var USERS_TABLE = "physioguard_users";
-  var STAFF_TABLE = "physioguard_staff";
-  var session = null;
-  var slot = null;
-  var pushTimer = null;
-  var ownerHashes = /* @__PURE__ */ new Map();
-  function cfg() {
-    const supabaseUrl = store.settings.supabaseUrl || PUBLIC_SUPABASE_URL;
-    const supabaseKey = store.settings.supabaseKey || PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !supabaseKey) return null;
-    return { base: supabaseUrl.replace(/\/+$/, ""), key: supabaseKey.trim() };
-  }
-  function authConfigured() {
-    return !!cfg();
-  }
-  function currentUser() {
-    return session?.user || null;
-  }
-  function isStaff() {
-    return !!session?.staff;
-  }
-  function save() {
-    if (session) localStorage.setItem(AUTH_KEY, JSON.stringify(session));
-    else localStorage.removeItem(AUTH_KEY);
-  }
-  async function api(path, { method = "GET", body, token: token2, headers: headers2 = {} } = {}) {
-    const c = cfg();
-    if (!c) throw new Error("Supabase is not configured");
-    const res = await fetch(`${c.base}${path}`, {
-      method,
-      headers: { apikey: c.key, Authorization: `Bearer ${token2 || c.key}`, "Content-Type": "application/json", ...headers2 },
-      body: body === void 0 ? void 0 : JSON.stringify(body)
-    });
-    const txt = await res.text();
-    let data = null;
-    try {
-      data = txt ? JSON.parse(txt) : null;
-    } catch {
-      data = txt;
-    }
-    if (!res.ok) {
-      const msg = data?.error_description || data?.msg || data?.message || data?.error || `HTTP ${res.status}`;
-      throw new Error(typeof msg === "string" ? msg : `HTTP ${res.status}`);
-    }
-    return data;
-  }
-  function userFrom(u) {
-    const md = u.user_metadata || {};
-    return { id: u.id, email: u.email, name: md.full_name || md.name || (u.email || "").split("@")[0], avatar: md.avatar_url || md.picture || "" };
-  }
-  async function token() {
-    if (!session) return null;
-    if (Date.now() / 1e3 > (session.expires_at || 0) - 60) {
-      try {
-        const d = await api("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: session.refresh_token } });
-        session = { ...session, access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1e3) + (d.expires_in || 3600) };
-        save();
-      } catch (err) {
-        console.warn("Session refresh failed", err);
-        await signOut({ quiet: true });
-        toast("Your session expired. Please sign in again.", "warning");
-        return null;
-      }
-    }
-    return session.access_token;
-  }
-  async function startSession(d) {
-    const u = d.user || await api("/auth/v1/user", { token: d.access_token });
-    session = { access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1e3) + (Number(d.expires_in) || 3600), user: userFrom(u), staff: false };
-    try {
-      const rows = await api(`/rest/v1/${STAFF_TABLE}?user_id=eq.${session.user.id}&select=user_id,name`, { token: session.access_token });
-      session.staff = Array.isArray(rows) && rows.length > 0;
-      if (session.staff && rows[0].name) session.user.name = rows[0].name;
-    } catch {
-      session.staff = false;
-    }
-    save();
-    await loadUserData();
-  }
-  async function initAuth() {
-    const h = new URLSearchParams(location.hash.replace(/^#/, ""));
-    if (h.get("access_token") && cfg()) {
-      history.replaceState(null, "", location.pathname + location.search);
-      try {
-        await startSession({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: h.get("expires_in") });
-        toast(`Signed in as ${session.user.name}`, "success");
-      } catch (err) {
-        toast(`Sign-in failed: ${err.message}`, "error", 6e3);
-      }
-    } else if (h.get("error_description")) {
-      history.replaceState(null, "", location.pathname + location.search);
-      toast(`Sign-in failed: ${h.get("error_description")}`, "error", 6e3);
-    } else {
-      try {
-        session = JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
-      } catch {
-        session = null;
-      }
-      if (session && cfg()) {
-        const t = await token();
-        if (t) {
-          try {
-            await loadUserData();
-          } catch (err) {
-            console.warn(err);
-          }
-        }
-      }
-    }
-    renderSlot();
-    store.subscribe((reason) => {
-      if (!session || ["ui", "nav", "settings", "cloud", "external", "replace"].includes(reason)) return;
-      clearTimeout(pushTimer);
-      pushTimer = setTimeout(() => pushUserData().catch((err) => console.warn("Account sync failed", err)), 1200);
-    });
-  }
-  function emptyState() {
-    const s = buildSeedState();
-    return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], practicals: [], snapshots: [], bodyScans: [], ui: { role: "patient", onboarded: false, section: { patient: "checkup", clinician: "overview" } } };
-  }
-  function docFor(state, ownerId, strict = false) {
-    const ids = new Set(state.patients.filter((p) => (strict ? p.ownerId : p.ownerId || ownerId) === ownerId).map((p) => p.id));
-    const by = (arr) => (arr || []).filter((r) => ids.has(r.patientId));
-    const keyed = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ids.has(k)));
-    return {
-      version: 2,
-      patients: state.patients.filter((p) => ids.has(p.id)).map((p) => ({ ...p, ownerId })),
-      sessions: by(state.sessions),
-      painLogs: by(state.painLogs),
-      alerts: by(state.alerts),
-      screenings: by(state.screenings),
-      painMaps: by(state.painMaps),
-      proms: by(state.proms),
-      postureChecks: by(state.postureChecks),
-      snapshots: by(state.snapshots),
-      bodyScans: by(state.bodyScans),
-      chats: keyed(state.chats),
-      lessons: keyed(state.lessons)
-    };
-  }
-  async function loadUserData() {
-    const t = await token();
-    if (!t) return;
-    if (!localStorage.getItem(GUEST_KEY)) localStorage.setItem(GUEST_KEY, localStorage.getItem(STORAGE_KEY) || "");
-    if (session.staff) {
-      await pullAllPatients({ quiet: true });
-      return;
-    }
-    const rows = await api(`/rest/v1/${USERS_TABLE}?user_id=eq.${session.user.id}&select=doc`, { token: t });
-    const base = emptyState();
-    if (rows.length && rows[0].doc) {
-      const d = rows[0].doc;
-      Object.assign(base, d);
-      base.ui = { ...base.ui, onboarded: (d.patients || []).length > 0, role: "patient", activePatientId: d.patients?.[0]?.id, section: { patient: (d.patients || []).length ? "today" : "checkup", clinician: "overview" } };
-    }
-    store.state = base;
-    store.ui = { ...store.ui, ...base.ui };
-    store.replaceState(base, "replace");
-    window.dispatchEvent(new CustomEvent("pg:set-role", { detail: "patient" }));
-  }
-  async function pushUserData() {
-    const t = await token();
-    if (!t) return;
-    if (session.staff) {
-      const owners = new Set(store.state.patients.map((p) => p.ownerId).filter(Boolean));
-      for (const owner of owners) {
-        const doc2 = docFor(store.state, owner, true);
-        const hash = JSON.stringify(doc2);
-        if (ownerHashes.get(owner) === hash) continue;
-        await api(`/rest/v1/${USERS_TABLE}?user_id=eq.${owner}`, { method: "PATCH", token: t, body: { doc: doc2, updated_at: (/* @__PURE__ */ new Date()).toISOString() }, headers: { Prefer: "return=minimal" } });
-        ownerHashes.set(owner, hash);
-      }
-      return;
-    }
-    const doc = docFor(store.state, session.user.id);
-    await api(`/rest/v1/${USERS_TABLE}?on_conflict=user_id`, { method: "POST", token: t, body: [{ user_id: session.user.id, doc, updated_at: (/* @__PURE__ */ new Date()).toISOString() }], headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
-  }
-  async function pullAllPatients({ quiet = false } = {}) {
-    const t = await token();
-    if (!t || !session.staff) throw new Error("Only clinic staff accounts can load patient accounts");
-    const rows = await api(`/rest/v1/${USERS_TABLE}?select=user_id,doc,updated_at`, { token: t });
-    const st2 = store.state;
-    let added = 0;
-    rows.forEach(({ user_id: owner, doc }) => {
-      if (!doc || !Array.isArray(doc.patients)) return;
-      const ids = new Set(doc.patients.map((p) => p.id));
-      st2.patients = st2.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
-      ["sessions", "painLogs", "alerts", "screenings", "painMaps", "proms", "postureChecks", "snapshots", "bodyScans"].forEach((k) => {
-        st2[k] = (st2[k] || []).filter((r) => !ids.has(r.patientId)).concat(doc[k] || []);
-      });
-      ["chats", "lessons"].forEach((k) => {
-        st2[k] = { ...st2[k] || {}, ...doc[k] || {} };
-      });
-      ownerHashes.set(owner, JSON.stringify(docFor(st2, owner, true)));
-      added += doc.patients.length;
-    });
-    st2.alerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    store.commit("cloud");
-    if (!quiet) toast(`Loaded ${added} patient${added === 1 ? "" : "s"} from ${rows.length} account${rows.length === 1 ? "" : "s"}`, "success");
-    return added;
-  }
-  function signInWithGoogle() {
-    const c = cfg();
-    if (!c) {
-      toast("Add your Supabase project in Settings first", "warning");
-      return;
-    }
-    if (!location.protocol.startsWith("http")) {
-      toast("Google sign-in needs the app on localhost or a website, not a double-clicked file", "warning", 6e3);
-      return;
-    }
-    const redirect = location.origin + location.pathname;
-    location.href = `${c.base}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}`;
-  }
-  async function signInWithEmail(email, password) {
-    const d = await api("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } });
-    await startSession(d);
-  }
-  async function signUpWithEmail(email, password, name) {
-    const d = await api("/auth/v1/signup", { method: "POST", body: { email, password, data: { full_name: name } } });
-    if (d.access_token) {
-      await startSession(d);
-      return "signed_in";
-    }
-    return "confirm_email";
-  }
-  async function signOut({ quiet = false } = {}) {
-    const t = session?.access_token;
-    try {
-      if (t && cfg()) await api("/auth/v1/logout", { method: "POST", token: t });
-    } catch {
-    }
-    session = null;
-    save();
-    ownerHashes.clear();
-    const guest = localStorage.getItem(GUEST_KEY);
-    localStorage.removeItem(GUEST_KEY);
-    let next = null;
-    try {
-      next = guest ? JSON.parse(guest) : null;
-    } catch {
-      next = null;
-    }
-    if (!next || !Array.isArray(next.patients)) next = buildSeedState();
-    store.replaceState(next, "replace");
-    store.ui = { ...store.ui, ...next.ui || {} };
-    renderSlot();
-    window.dispatchEvent(new CustomEvent("pg:set-role", { detail: store.ui.role || "patient" }));
-    if (!quiet) toast("Signed out. Back to guest mode on this device.", "info");
-  }
-  function mountAccount(el) {
-    slot = el;
-    renderSlot();
-    initAuth().catch((err) => console.warn("Auth init failed", err));
-  }
-  function renderSlot() {
-    if (!slot) return;
-    const u = currentUser();
-    if (u) {
-      slot.innerHTML = `<button class="account-chip" data-acct title="${escapeHtml(u.email || "")}">${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" referrerpolicy="no-referrer" />` : `<span class="avatar avatar-sm" style="background:var(--cobalt);width:32px;height:32px;font-size:12px">${escapeHtml(u.name.slice(0, 2).toUpperCase())}</span>`}<span class="acct-name">${escapeHtml(u.name)}${isStaff() ? ' <span class="badge badge-slate">Clinic staff</span>' : ""}</span></button>`;
-      slot.querySelector("[data-acct]").addEventListener("click", accountMenu);
-    } else {
-      slot.innerHTML = `<button class="btn btn-dark btn-sm" data-signin>${icon("log-in")} <span class="acct-name">Sign in</span></button>`;
-      slot.querySelector("[data-signin]").addEventListener("click", openAuthPage);
-    }
-    refreshIcons(slot);
-  }
-  async function accountMenu() {
-    const u = currentUser();
-    const body = document.createElement("div");
-    body.innerHTML = `
-    <div class="flex items-center gap-3 mb-4">${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" referrerpolicy="no-referrer" style="width:48px;height:48px;border-radius:50%" />` : ""}<div><div class="font-semibold text-lg">${escapeHtml(u.name)}</div><div class="text-sm muted">${escapeHtml(u.email || "")}</div></div></div>
-    <p class="text-sm">${isStaff() ? "Clinic staff account. You can load every patient account into the dashboard." : "Your check-ups, exercises and progress are saved to your account and follow you to any device."}</p>
-    ${isStaff() ? `<button class="btn btn-ghost" data-pull>${icon("download-cloud")} Load patient accounts now</button>` : ""}`;
-    const footer = document.createElement("div");
-    footer.className = "flex justify-between gap-2 w-full";
-    footer.innerHTML = `<button class="btn btn-ghost" data-c>Close</button><button class="btn btn-soft-danger" data-out>${icon("log-out")} Sign out</button>`;
-    const m = openModal({ title: `${icon("user-round")} Account`, body, footer, size: "sm" });
-    footer.querySelector("[data-c]").addEventListener("click", m.close);
-    footer.querySelector("[data-out]").addEventListener("click", async () => {
-      m.close();
-      if (await confirmDialog({ title: "Sign out?", message: "Your data stays safe in your account. This device goes back to guest mode.", confirmText: "Sign out" })) signOut();
-    });
-    body.querySelector("[data-pull]")?.addEventListener("click", async (e) => {
-      e.currentTarget.disabled = true;
-      try {
-        await pullAllPatients();
-      } catch (err) {
-        toast(err.message, "error");
-      } finally {
-        m.close();
-      }
-    });
-    refreshIcons(body);
-  }
-  function openAuthPage() {
-    const main = document.querySelector("main.main");
-    const page = document.createElement("section");
-    page.className = "page auth-page";
-    const ready = authConfigured();
-    page.innerHTML = `
-    <div class="auth-wrap">
-      <div class="auth-art">
-        <h1>Your rehab, in your pocket.</h1>
-        <p class="text-lg muted" style="max-width:46ch">One account keeps your check-ups, exercises and progress on every device, and lets your physiotherapist follow you between visits.</p>
-        <ul class="cue-list mt-6" style="max-width:46ch">
-          <li><span class="n">1</span>Camera video never leaves your device. Only angles and scores are saved.</li>
-          <li><span class="n">2</span>Only you and the MSA clinic staff can see your data.</li>
-          <li><span class="n">3</span>No account? Guest mode keeps everything on this device.</li>
-        </ul>
-      </div>
-      <div class="auth-card">
-        <div class="tabs pills mb-5"><button class="tab active" data-m="in">Sign in</button><button class="tab" data-m="up">Create account</button></div>
-        ${ready ? "" : `<div class="info-banner mb-4">${icon("info", "mt-0.5")}<div>Accounts need the clinic's Supabase project. Ask the admin, or add it under Settings. Until then you can continue as a guest.</div></div>`}
-        <button class="btn btn-google" data-google ${ready ? "" : "disabled"}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>
-        <div class="or-rule">or with email</div>
-        <form class="flex flex-col gap-3" data-form>
-          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" /></div>
-          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" required /></div>
-          <div class="field"><label class="label" for="au-pass">Password</label><input id="au-pass" class="input" type="password" data-pass autocomplete="current-password" minlength="6" required /></div>
-          <button class="btn btn-primary btn-lg" type="submit" data-submit ${ready ? "" : "disabled"}>Sign in</button>
-        </form>
-        <button class="btn btn-ghost btn-block mt-4" data-guest>${icon("arrow-left")} Continue as guest</button>
-      </div>
-    </div>`;
-    const views = Array.from(main.querySelectorAll(":scope > section.page"));
-    const hidden = views.filter((v2) => !v2.hidden);
-    hidden.forEach((v2) => {
-      v2.hidden = true;
-    });
-    main.appendChild(page);
-    refreshIcons(page);
-    let modeUp = false;
-    const close = () => {
-      page.remove();
-      hidden.forEach((v2) => {
-        v2.hidden = false;
-      });
-    };
-    page.querySelector("[data-guest]").addEventListener("click", close);
-    page.querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => {
-      modeUp = b.dataset.m === "up";
-      page.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("active", x === b));
-      page.querySelector("[data-name-field]").hidden = !modeUp;
-      page.querySelector("[data-submit]").textContent = modeUp ? "Create account" : "Sign in";
-      page.querySelector("[data-pass]").autocomplete = modeUp ? "new-password" : "current-password";
-    }));
-    page.querySelector("[data-google]").addEventListener("click", signInWithGoogle);
-    page.querySelector("[data-form]").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = page.querySelector("[data-submit]");
-      btn.disabled = true;
-      const email = page.querySelector("[data-email]").value.trim();
-      const pass = page.querySelector("[data-pass]").value;
-      try {
-        if (modeUp) {
-          const r = await signUpWithEmail(email, pass, page.querySelector("[data-name]").value.trim());
-          if (r === "confirm_email") {
-            toast("Check your inbox to confirm your email, then sign in", "info", 7e3);
-            btn.disabled = false;
-            return;
-          }
-        } else {
-          await signInWithEmail(email, pass);
-        }
-        close();
-        renderSlot();
-        toast(`Signed in as ${currentUser().name}`, "success");
-      } catch (err) {
-        toast(err.message, "error", 6e3);
-        btn.disabled = false;
-      }
-    });
-  }
-
   // js/checkup.js
   var T = {
     en: {
@@ -6091,7 +6159,7 @@ Anything medical or program changes go through ${clin}.`
       normal: "Your movement looks within the usual range. That is good news. Pain can still come from the causes above, so a physiotherapist check is the best next step. You can still learn and track your pain here.",
       referral: "Back and neck pain can't be tested safely with this camera yet. Most cases get better with staying active and a guided program. Please book a physiotherapy assessment so they can pick the right exercises.",
       nameQ: "What should we call you? Your PT will see this name.",
-      namePh: "Your first name",
+      namePh: "e.g. Mariam",
       save: "Save and see my plan",
       goPlan: "Open my plan",
       learn: "Open Learn",
@@ -6135,7 +6203,7 @@ Anything medical or program changes go through ${clin}.`
       normal: "\u062D\u0631\u0643\u062A\u0643 \u0641\u064A \u0627\u0644\u0645\u0639\u062F\u0644 \u0627\u0644\u0637\u0628\u064A\u0639\u064A\u060C \u0648\u062F\u064A \u062D\u0627\u062C\u0629 \u0643\u0648\u064A\u0633\u0629. \u0628\u0633 \u0627\u0644\u0648\u062C\u0639 \u0645\u0645\u0643\u0646 \u064A\u0643\u0648\u0646 \u0645\u0646 \u0627\u0644\u0623\u0633\u0628\u0627\u0628 \u0627\u0644\u0644\u064A \u0641\u0648\u0642\u060C \u0641\u0623\u062D\u0633\u0646 \u062E\u0637\u0648\u0629 \u0625\u0646\u0643 \u062A\u0643\u0634\u0641 \u0639\u0646\u062F \u0623\u062E\u0635\u0627\u0626\u064A \u0639\u0644\u0627\u062C \u0637\u0628\u064A\u0639\u064A. \u0648\u062A\u0642\u062F\u0631 \u062A\u062A\u0639\u0644\u0645 \u0648\u062A\u062A\u0627\u0628\u0639 \u0648\u062C\u0639\u0643 \u0647\u0646\u0627.",
       referral: "\u0648\u062C\u0639 \u0627\u0644\u0636\u0647\u0631 \u0648\u0627\u0644\u0631\u0642\u0628\u0629 \u0645\u0634 \u0647\u064A\u0646\u0641\u0639 \u0646\u062E\u062A\u0628\u0631\u0647 \u0628\u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627 \u0628\u0623\u0645\u0627\u0646 \u0644\u0633\u0647. \u0623\u063A\u0644\u0628 \u0627\u0644\u062D\u0627\u0644\u0627\u062A \u0628\u062A\u062A\u062D\u0633\u0646 \u0628\u0627\u0644\u062D\u0631\u0643\u0629 \u0648\u0628\u0631\u0646\u0627\u0645\u062C \u0645\u0638\u0628\u0648\u0637. \u0627\u062D\u062C\u0632 \u0643\u0634\u0641 \u0639\u0644\u0627\u062C \u0637\u0628\u064A\u0639\u064A \u0639\u0634\u0627\u0646 \u064A\u062D\u062F\u062F\u0648\u0644\u0643 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u0627\u0644\u0635\u062D.",
       nameQ: "\u0646\u0646\u0627\u062F\u064A\u0643 \u0628\u0625\u064A\u0647\u061F \u0627\u0644\u0623\u062E\u0635\u0627\u0626\u064A \u0647\u064A\u0634\u0648\u0641 \u0627\u0644\u0627\u0633\u0645 \u062F\u0647.",
-      namePh: "\u0627\u0633\u0645\u0643 \u0627\u0644\u0623\u0648\u0644",
+      namePh: "\u0645\u062B\u0644\u0627: \u0645\u0631\u064A\u0645",
       save: "\u0627\u062D\u0641\u0638 \u0648\u0634\u0648\u0641 \u0628\u0631\u0646\u0627\u0645\u062C\u064A",
       goPlan: "\u0627\u0641\u062A\u062D \u0628\u0631\u0646\u0627\u0645\u062C\u064A",
       learn: "\u0627\u0641\u062A\u062D \u0627\u0644\u062A\u0639\u0644\u0645",
@@ -6528,6 +6596,7 @@ Anything medical or program changes go through ${clin}.`
       source: "self",
       prescription: { maxPain: 5, notes: "Starter program from the self check-up. A PT will review and adjust it.", exercises: [] }
     });
+    store.adoptGuest(p.id);
     store.setActivePatient(p.id);
     store.setOnboarded(true);
     return p;
@@ -7316,7 +7385,7 @@ Anything medical or program changes go through ${clin}.`
 .hep-note{padding:14px 0 6px;font-size:19px}.hep-note p{margin:0}.hep-sign{text-align:right}.hep-sign .hand{font-size:23px;display:block}.hep-sign small{color:var(--muted);font-size:13px}
 .hep-safe{border-top:2px solid var(--pine);padding-top:12px;margin-top:12px;font-size:14px}
 @media print{.printbtn{display:none}body{margin:0;max-width:none}@page{margin:12mm}}@media(max-width:560px){.hx{grid-template-columns:1fr}.hep-fields{grid-template-columns:1fr}.sheet{padding:18px}}`;
-  var PRINT_FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600&family=Kalam&family=Aref+Ruqaa&display=swap">';
+  var PRINT_FONTS = `<link rel="stylesheet" href="${new URL("vendor/fonts/fonts.css", document.baseURI).href}">`;
   function printSheet(patientId) {
     const p = store.getPatient(patientId);
     if (!p) return;
@@ -7391,7 +7460,7 @@ Anything medical or program changes go through ${clin}.`
     </div>
     ${openFlag ? `<div class="chat-stop">${icon("octagon-alert")}<div>Clinical stop active: pause all exercises. ${escapeHtml(p.clinician)} has been alerted and will contact you.</div></div>` : ""}
     <div class="chat-body" data-body>
-      ${msgs.length ? "" : `<div class="msg assistant">Hi ${escapeHtml(p.name.split(" ")[0])}, I'm your PhysioGuard care assistant. Ask me about your exercises, your last session, or how you're feeling. \u0623\u0642\u062F\u0631 \u0623\u0631\u062F \u0639\u0644\u064A\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064A \u0643\u0645\u0627\u0646.
+      ${msgs.length ? "" : `<div class="msg assistant">Hi${firstName() ? ` ${escapeHtml(firstName())}` : ""}, I'm your PhysioGuard care assistant. Ask me about your exercises, your last session, or how you're feeling. \u0623\u0642\u062F\u0631 \u0623\u0631\u062F \u0639\u0644\u064A\u0643 \u0628\u0627\u0644\u0639\u0631\u0628\u064A \u0643\u0645\u0627\u0646.
 
 <span class="text-xs muted">I can't diagnose or change your program. ${escapeHtml(p.clinician)} handles that.</span></div>`}
       ${msgs.map((m) => `<div class="msg ${m.role} ${m.flagged ? "flagged" : ""} ${m.triage ? "triage" : ""}" ${isArabic(m.text) ? 'dir="rtl"' : ""}>${m.triage ? `<div class="font-extrabold mb-1" style="color:var(--bad)">${icon("siren")} Warning symptoms</div>` : ""}${fmt(m.text)}<div class="msg-meta">${fmtDateTime(m.ts)}${m.flagged ? ", sent to your PT" : ""}${m.engine === "gemini" ? ", Gemini" : m.engine === "offline" && m.role === "assistant" ? ", offline engine" : ""}</div>${m.note ? `<div class="msg-meta">${escapeHtml(m.note)}</div>` : ""}</div>`).join("")}
@@ -7498,7 +7567,8 @@ Anything medical or program changes go through ${clin}.`
       return;
     }
     const p = store.activePatient;
-    if (!store.ui.onboarded || !p) {
+    const visitor = !store.ui.onboarded || !p;
+    if (visitor && sec === "today") {
       root.innerHTML = welcomeGate();
       refreshIcons(root);
       root.querySelector("[data-start-checkup]").addEventListener("click", () => goSection("checkup"));
@@ -7522,24 +7592,57 @@ Anything medical or program changes go through ${clin}.`
     };
     if (sec === "today") {
       const left = p.prescription.exercises.filter((e) => !doneToday(p.id, e.exerciseId).length).length;
-      root.innerHTML = `${pageHead(`${greeting()}, ${p.name.split(" ")[0]}`, !p.prescription.exercises.length ? "Your sheet is still empty." : left ? `${left} ${left === 1 ? "exercise" : "exercises"} left on your sheet today.` : "Everything on your sheet is done for today.", true)}<div data-banner-host></div><div data-sec></div>`;
+      root.innerHTML = `${pageHead(`${greeting()}${firstName() ? `, ${firstName()}` : ""}`, !p.prescription.exercises.length ? "Your sheet is still empty." : left ? `${left} ${left === 1 ? "exercise" : "exercises"} left on your sheet today.` : "Everything on your sheet is done for today.", true)}<div data-banner-host></div><div data-sec></div>`;
       bindHead();
       renderBanner();
       renderToday(root.querySelector("[data-sec]"), p);
+    } else if (visitor) {
+      renderVisitorSection(sec, subtitles[sec] || "");
     } else {
       root.innerHTML = `${pageHead(sectionTitle("patient", sec), subtitles[sec] || "", true)}<div data-sec></div>`;
       bindHead();
-      const host2 = root.querySelector("[data-sec]");
-      if (sec === "painmap") renderPainMap(host2, p);
-      else if (sec === "progress") renderProgress(host2, p);
-      else if (sec === "forms") renderProms(host2, p);
-      else if (sec === "learn") renderLearn(host2, p);
-      else if (sec === "rewards") renderRewards(host2, p);
-      else if (sec === "posture") renderPosture(host2, p);
-      else if (sec === "bodyscan") renderBodyScan(host2, p);
-      else if (sec === "compare") renderCompare(host2, p);
+      renderSection(root.querySelector("[data-sec]"), sec, p);
     }
     refreshIcons(root);
+  }
+  function renderSection(host2, sec, p, opts2) {
+    if (sec === "painmap") renderPainMap(host2, p);
+    else if (sec === "progress") renderProgress(host2, p);
+    else if (sec === "forms") renderProms(host2, p);
+    else if (sec === "learn") renderLearn(host2, p);
+    else if (sec === "rewards") renderRewards(host2, p);
+    else if (sec === "posture") renderPosture(host2, p);
+    else if (sec === "bodyscan") renderBodyScan(host2, p);
+    else if (sec === "compare") renderCompare(host2, p, opts2);
+  }
+  var EXAMPLES2 = {
+    painmap: { what: "Mariam's pain map", own: "Mark my own pain", has: () => store.getRecords("painMaps", GUEST_ID).length },
+    forms: { what: "Mariam's weekly check-ins", own: "Fill in my own", has: () => store.getRecords("proms", GUEST_ID).length },
+    compare: { what: "Mariam's before and after", has: () => store.getRecords("bodyScans", GUEST_ID).length },
+    progress: { what: "Mariam's progress", has: () => false },
+    rewards: { what: "Mariam's rewards", has: () => Object.keys(store.getLessons(GUEST_ID)).length }
+  };
+  var ownView = /* @__PURE__ */ new Set();
+  function renderVisitorSection(sec, sub3) {
+    const ex = EXAMPLES2[sec];
+    const sample = !!ex && !ex.has() && !ownView.has(sec);
+    const guest = { id: GUEST_ID, name: "Guest", side: "right", clinician: "Awaiting PT review", source: "self", prescription: { maxPain: 5, notes: "", exercises: [] } };
+    root.innerHTML = `${pageHead(sectionTitle("patient", sec), sub3, false)}
+    ${sample ? `<div class="example-bar"><p><b>Example: ${ex.what}.</b>${ex.own ? "" : " Yours starts with a check-up."}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon("pencil")} ${ex.own}</button>` : ""}<button class="btn btn-primary btn-sm" data-start-checkup>${icon("stethoscope")} Start my check-up</button></div></div>` : ""}
+    <div data-shell ${sample ? 'class="is-example"' : ""}><div data-sec></div></div>`;
+    const host2 = root.querySelector("[data-sec]");
+    renderSection(host2, sec, sample ? store.samplePatient : guest, sample ? { readOnly: true } : void 0);
+    if (!sample) return;
+    root.querySelector("[data-start-checkup]").addEventListener("click", () => goSection("checkup"));
+    if (ex.own) {
+      host2.inert = true;
+      const mine = () => {
+        ownView.add(sec);
+        render2();
+      };
+      root.querySelector("[data-own]").addEventListener("click", mine);
+      root.querySelector("[data-shell]").addEventListener("click", () => toast(`This is an example. Press "${ex.own}" to use it yourself.`, "info", 3e3));
+    }
   }
   function welcomeGate() {
     const hasDemo = store.getPatients().length > 0;
@@ -7912,10 +8015,10 @@ Anything medical or program changes go through ${clin}.`
       document.body.classList.remove("in-workout");
       if (next === "progress" || next === "compare") window.dispatchEvent(new CustomEvent("pg:go", { detail: { role: "patient", section: next } }));
       else render2();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollToTop();
     });
     workout.start();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   }
 
   // js/evaluation.js
@@ -8125,19 +8228,19 @@ Anything medical or program changes go through ${clin}.`
     };
     form2.addEventListener("submit", (e) => {
       e.preventDefault();
-      const row = collect();
-      if (row.actual === "correct") row.actualError = "";
-      if (row.predicted === "correct") row.predictedError = "";
-      store.addPoseTrial(row);
+      const row2 = collect();
+      if (row2.actual === "correct") row2.actualError = "";
+      if (row2.predicted === "correct") row2.predictedError = "";
+      store.addPoseTrial(row2);
       form2.elements.notes.value = "";
       toast("Pose trial logged", "success", 1600);
     });
     el.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
       const [actual, predicted] = b.dataset.quick.split("|");
-      const row = { ...collect(), actual, predicted };
-      if (actual === "correct") row.actualError = "";
-      if (predicted === "correct") row.predictedError = "";
-      store.addPoseTrial(row);
+      const row2 = { ...collect(), actual, predicted };
+      if (actual === "correct") row2.actualError = "";
+      if (predicted === "correct") row2.predictedError = "";
+      store.addPoseTrial(row2);
       toast(`Logged: actual ${actual}, AI ${predicted}`, "success", 1400);
     }));
     el.querySelector('[data-export="pose"]').addEventListener("click", exportPose);
@@ -8488,7 +8591,7 @@ Anything medical or program changes go through ${clin}.`
     body.innerHTML = `
     <p class="mt-0">${escapeHtml(p.name)} will see your name in their app, and their alerts and check-ins come to you.</p>
     <div class="grid gap-3 md:grid-cols-2">
-      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Nour El-Sayed" /></div>
+      <div class="field"><label class="label">Your name</label><input class="input" data-n placeholder="e.g. Mariam El-Sayed" /></div>
       <div class="field"><label class="label">Role</label><input class="input" data-r placeholder="e.g. PT Intern, Level 4" /></div>
     </div>`;
     const footer = document.createElement("div");
@@ -8803,7 +8906,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c1",
       title: "The gamer with a stiff neck",
       region: "Neck",
-      story: "Karim, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.",
+      story: "Mariam, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.",
       steps: [
         { q: "Any red flags that need urgent referral?", options: ["Yes", "No"], correct: 1, why: "Activity-related ache that eases with rest, no neuro signs, no trauma, no night pain: no red flags." },
         { q: "Most likely driver?", options: ["Cervical radiculopathy", "Sustained posture and low movement variety", "Rheumatoid arthritis", "Vertebral fracture"], correct: 1, why: "Long static sitting with a forward head is the classic pattern. No dermatomal or inflammatory features." },
@@ -8814,7 +8917,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c2",
       title: "Painful arc at the shoulder",
       region: "Shoulder",
-      story: "Mona, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70\xB0 and 120\xB0 of abduction, worse lying on the right side. Full passive range.",
+      story: "Mariam, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70\xB0 and 120\xB0 of abduction, worse lying on the right side. Full passive range.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Mechanical pain with full passive range and no systemic features." },
         { q: "Most likely cause?", options: ["Frozen shoulder", "Rotator cuff related shoulder pain", "Cervical radiculopathy", "Shoulder dislocation"], correct: 1, why: "A painful arc with preserved passive range points to rotator cuff related pain. Frozen shoulder loses passive range, especially external rotation." },
@@ -8825,18 +8928,18 @@ Anything medical or program changes go through ${clin}.`
       id: "c3",
       title: "Back pain with numb saddle area",
       region: "Low back",
-      story: "Hany, 52. Low back pain for 3 days after lifting. Since this morning, numbness between his legs and difficulty starting to urinate.",
+      story: "Mariam, 52. Low back pain for 3 days after lifting. Since this morning, numbness between her legs and difficulty starting to urinate.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 0, why: "Saddle numbness and new bladder dysfunction suggest cauda equina syndrome." },
         { q: "What is your action?", options: ["Start McKenzie exercises", "Same-day emergency referral", "Book a visit next week", "Heat and rest at home"], correct: 1, why: "Cauda equina is a surgical emergency. Send to emergency now." },
-        { q: "In PhysioGuard, what should happen if he types this?", options: ["Chatbot gives back exercises", "Exercises stop and an urgent alert reaches the PT", "Nothing", "It books an MRI"], correct: 1, why: "Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician." }
+        { q: "In PhysioGuard, what should happen if she types this?", options: ["Chatbot gives back exercises", "Exercises stop and an urgent alert reaches the PT", "Nothing", "It books an MRI"], correct: 1, why: "Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician." }
       ]
     },
     {
       id: "c4",
       title: "Front-of-knee pain on stairs",
       region: "Knee",
-      story: "Salma, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.",
+      story: "Mariam, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "No trauma, effusion or mechanical symptoms." },
         { q: "Most likely cause?", options: ["Meniscus tear", "Patellofemoral pain", "ACL rupture", "Septic arthritis"], correct: 1, why: "Peripatellar pain on stairs and prolonged sitting is the classic patellofemoral picture." },
@@ -8847,7 +8950,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c5",
       title: "Morning stiffness in an older knee",
       region: "Knee",
-      story: "Hagar, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.",
+      story: "Mariam, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Short morning stiffness, activity pain, no hot swollen joint." },
         { q: "Most likely cause?", options: ["Knee osteoarthritis", "Gout attack", "Patellar fracture", "Inflammatory arthritis"], correct: 0, why: "Age over 45, activity-related pain and morning stiffness under 30 minutes meet the NICE clinical diagnosis of OA." },
@@ -8858,7 +8961,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c6",
       title: "Outer elbow pain at the mouse",
       region: "Elbow",
-      story: "Youssef, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.",
+      story: "Mariam, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Local load-related tendon pain without neuro or systemic signs." },
         { q: "Most likely cause?", options: ["Golfer's elbow", "Lateral elbow tendinopathy", "Elbow dislocation", "Ulnar neuritis"], correct: 1, why: "Lateral pain with gripping and wrist extension is tennis elbow." },
@@ -8869,7 +8972,7 @@ Anything medical or program changes go through ${clin}.`
       id: "c7",
       title: "Outer hip pain at night",
       region: "Hip",
-      story: "Nadia, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.",
+      story: "Mariam, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 1, why: "Positional lateral hip pain without systemic signs." },
         { q: "Most likely cause?", options: ["Hip osteoarthritis", "Gluteal tendinopathy", "Hip fracture", "Lumbar radiculopathy"], correct: 1, why: "Trochanteric tenderness and pain lying on the side point to gluteal tendinopathy. OA usually gives groin pain." },
@@ -8880,11 +8983,11 @@ Anything medical or program changes go through ${clin}.`
       id: "c8",
       title: "Shoulder pain with chest tightness",
       region: "Shoulder",
-      story: "Ahmed, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.",
+      story: "Mariam, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.",
       steps: [
         { q: "Any red flags?", options: ["Yes", "No"], correct: 0, why: "Exertional arm pain with chest tightness and sweating can be cardiac referred pain." },
         { q: "What is your action?", options: ["Shoulder ROM exercises", "Call emergency (123) now", "Ice and review in 2 days", "Massage the shoulder"], correct: 1, why: "Possible acute coronary syndrome. This is an emergency." },
-        { q: "What clue matters most?", options: ["Age", "Pain not changed by arm movement, plus exertional chest symptoms", "He is a smoker", "It is the left side"], correct: 1, why: "Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical." }
+        { q: "What clue matters most?", options: ["Age", "Pain not changed by arm movement, plus exertional chest symptoms", "She is a smoker", "It is the left side"], correct: 1, why: "Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical." }
       ]
     }
   ];
@@ -9001,7 +9104,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "shoulder_abd",
       side: "right",
       angle: 95,
-      who: "Mona, 48, teacher",
+      who: "Mariam, 48, teacher",
       story: "Type 2 diabetes. Her right shoulder has been getting stiffer for four months. She cannot reach a shelf or fasten her clothes behind her back. She lifts her arm to the side as far as it goes.",
       next: { options: ["Compare passive range and external rotation on both sides", "Start heavy overhead presses", "Put the arm in a sling for a month"], correct: 0, why: "In a frozen shoulder passive range is lost too, and external rotation usually goes first. Testing it separates a stiff joint from a weak or painful one." }
     },
@@ -9010,8 +9113,8 @@ Anything medical or program changes go through ${clin}.`
       joint: "elbow_flex",
       side: "right",
       angle: 108,
-      who: "Youssef, 61, retired driver",
-      story: "Distal humerus fracture. The cast came off four weeks ago and he cannot bring food to his mouth with that hand. He bends his elbow as far as he can.",
+      who: "Mariam, 61, retired driver",
+      story: "Distal humerus fracture. The cast came off four weeks ago and she cannot bring food to her mouth with that hand. She bends her elbow as far as she can.",
       next: { options: ["Push the elbow hard into full flexion", "Check the end-feel, then gentle active range within comfort", "Wait another month before moving it"], correct: 1, why: "Forceful stretching of a stiff elbow after a fracture can make it worse. Frequent, comfortable active movement comes first." }
     },
     {
@@ -9019,7 +9122,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "knee_flex",
       side: "left",
       angle: 96,
-      who: "Hagar, 67, grandmother of five",
+      who: "Mariam, 67, grandmother of five",
       story: "Left total knee replacement three weeks ago. Getting up from a low sofa is hard. Seated, she slides her heel back under the chair as far as it goes.",
       next: { options: ["Tell her the knee is as good as it will get", "Send her home with no exercises", "Check the calf for pain, heat and swelling, then carry on with range work"], correct: 2, why: "Clots are a real risk in the weeks after knee replacement, so the calf check comes first. Range is still expected to improve." }
     },
@@ -9028,8 +9131,8 @@ Anything medical or program changes go through ${clin}.`
       joint: "hip_abd",
       side: "right",
       angle: 23,
-      who: "Ali, 60, shop owner",
-      story: "Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, he lifts his leg out to the side.",
+      who: "Mariam, 60, shop owner",
+      story: "Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, she lifts her leg out to the side.",
       next: { options: ["Steady the pelvis and measure again before you write it down", "Add the trunk lean to the hip reading", "Measure only the good side"], correct: 0, why: "Hitching the pelvis or leaning away makes hip abduction look bigger than it is. Fix the pelvis so you measure the hip and not the back." }
     },
     {
@@ -9037,7 +9140,7 @@ Anything medical or program changes go through ${clin}.`
       joint: "hip_flex",
       side: "left",
       angle: 116,
-      who: "Dina, 22, footballer",
+      who: "Mariam, 22, footballer",
       story: "Left thigh strain eight weeks ago, no pain now. She wants to play on Friday. Standing, she pulls her knee up toward her chest.",
       next: { options: ["Clear her to play from this one number", "Compare with the other side and test strength and sprinting first", "Ban sport for six months"], correct: 1, why: "Full range is only one part of return to sport. Strength, side-to-side comparison and sport-specific tests matter more." }
     },
@@ -9046,9 +9149,9 @@ Anything medical or program changes go through ${clin}.`
       joint: "shoulder_flex",
       side: "right",
       angle: 166,
-      who: "Tarek, 30, swimmer",
-      story: "Right shoulder ache after long training days, none at rest. He lifts his arm forward and up as far as it goes.",
-      next: { options: ["Stretch the shoulder until it goes past 200\xB0", "Stop all exercise", "Record it as full, then look at strength and training load"], correct: 2, why: "His range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much he trains." }
+      who: "Mariam, 30, swimmer",
+      story: "Right shoulder ache after long training days, none at rest. She lifts her arm forward and up as far as it goes.",
+      next: { options: ["Stretch the shoulder until it goes past 200\xB0", "Stop all exercise", "Record it as full, then look at strength and training load"], correct: 2, why: "Her range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much she trains." }
     }
   ];
   var MOVES = Object.values(JOINTS).map((j) => j.name);
@@ -9129,7 +9232,7 @@ Anything medical or program changes go through ${clin}.`
     };
     body.innerHTML = `
     <div class="pr-start">
-      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student3)}" autocomplete="off" placeholder="Written on the mark sheet" /></div>
+      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student3)}" autocomplete="off" placeholder="e.g. Mariam" /></div>
       <fieldset class="pr-src"><legend class="label">Patient</legend>
         <label class="check"><input type="radio" name="src" value="figure" ${source === "figure" ? "checked" : ""}/> Drawn patient</label>
         <label class="check"><input type="radio" name="src" value="camera" ${source === "camera" ? "checked" : ""}/> A classmate on camera</label>
@@ -9155,7 +9258,7 @@ Anything medical or program changes go through ${clin}.`
       st = { mode: mode2, queue, i: 0, results: [] };
       newStation();
       renderPractical(body);
-      window.scrollTo({ top: 0 });
+      scrollToTop();
     };
     body.querySelector("[data-exam]").addEventListener("click", () => {
       if (!student3.trim()) {
@@ -9327,7 +9430,7 @@ Anything medical or program changes go through ${clin}.`
       if (st.i < st.queue.length) newStation();
     } else st.marked = m;
     renderPractical(body);
-    if (st.mode === "exam") window.scrollTo({ top: 0 });
+    if (st.mode === "exam") scrollToTop();
   }
   function markHtml(m) {
     return `<div class="pr-marks"><div class="pr-score"><span>${m.score}</span><i>10</i></div><ul>${m.items.map((i) => `<li class="${i.got === i.max ? "full" : i.got ? "part" : "none"}"><b>${i.k}</b><span class="mk">${i.got}/${i.max}</span><span>${escapeHtml(i.note)}</span></li>`).join("")}</ul></div>`;
@@ -9859,7 +9962,7 @@ Anything medical or program changes go through ${clin}.`
             <div class="field md:col-span-2"><label class="label">Sex</label><select class="select" name="sex">${["Female", "Male"].map((s) => `<option ${p?.sex === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
             <div class="field md:col-span-4"><label class="label">Condition / diagnosis (documented by clinician)</label><input class="input" name="condition" value="${val(p?.condition)}" placeholder="e.g. Post-op ACL reconstruction, week 6" /></div>
             <div class="field md:col-span-2"><label class="label">Affected side</label><select class="select" name="side">${["right", "left", "bilateral"].map((s) => `<option value="${s}" ${p?.side === s ? "selected" : ""}>${s[0].toUpperCase() + s.slice(1)}</option>`).join("")}</select></div>
-            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Nour El-Sayed" /></div>
+            <div class="field md:col-span-3"><label class="label">Assigned MSA PT student *</label><input class="input" name="clinician" required value="${val(p?.clinician)}" placeholder="e.g. Mariam El-Sayed" /></div>
             <div class="field md:col-span-3"><label class="label">Student level / role</label><input class="input" name="clinicianRole" value="${val(p?.clinicianRole || "PT Intern")}" /></div>
           </div>
         </div>
@@ -10130,6 +10233,127 @@ Anything medical or program changes go through ${clin}.`
     }
   }
 
+  // js/install.js
+  var HIDE_KEY = "pg-getapp-hidden";
+  var ua = navigator.userAgent;
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  var isAndroid = /Android/.test(ua);
+  var inOtherApp = isIOS ? !/Safari\//.test(ua) || /FBAN|FBAV|Instagram|Line\//.test(ua) : /; wv\)|FBAN|FBAV|Instagram/.test(ua);
+  function isInstalled() {
+    return window.navigator.standalone === true || ["standalone", "fullscreen", "minimal-ui"].some((m) => window.matchMedia(`(display-mode: ${m})`).matches);
+  }
+  function hidden() {
+    try {
+      return localStorage.getItem(HIDE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function installButtons() {
+    return `<div class="getapp-btns"><button class="btn btn-primary btn-sm" data-install="android">${icon("download")} Android</button><button class="btn btn-primary btn-sm" data-install="ios">${icon("download")} iPhone</button></div>`;
+  }
+  function bindInstall(host2) {
+    host2.querySelectorAll("[data-install]").forEach((b) => b.addEventListener("click", () => install(b.dataset.install)));
+  }
+  function mountInstall() {
+    const host2 = $("#get-app");
+    if (!host2) return;
+    const draw3 = () => {
+      host2.hidden = isInstalled() || hidden();
+      if (host2.hidden) {
+        host2.innerHTML = "";
+        return;
+      }
+      host2.innerHTML = `<img src="assets/icon-192.png" width="40" height="40" alt="" /><div class="getapp-t"><b>Download the app</b><span>Opens from your home screen</span></div>${installButtons()}<button class="icon-btn getapp-x" data-x aria-label="Hide this">${icon("x")}</button>`;
+      bindInstall(host2);
+      host2.querySelector("[data-x]").addEventListener("click", () => {
+        try {
+          localStorage.setItem(HIDE_KEY, "1");
+        } catch {
+        }
+        draw3();
+        toast("You can still download it from Settings", "info", 3e3);
+      });
+      refreshIcons(host2);
+    };
+    draw3();
+    window.addEventListener("appinstalled", () => {
+      window.__pgInstall = null;
+      host2.hidden = true;
+      toast("PhysioGuard is on your home screen", "success");
+    });
+  }
+  async function install(target) {
+    if (isInstalled()) {
+      toast("You are already using the app", "info");
+      return;
+    }
+    const prompt = window.__pgInstall;
+    if (target === "android" && prompt) {
+      window.__pgInstall = null;
+      prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice.outcome !== "accepted") toast("Not installed. Reload the page to try again.", "info");
+      return;
+    }
+    guide(target);
+  }
+  var PH = (inner) => `<svg viewBox="0 0 120 96" aria-hidden="true"><rect x="1.5" y="1.5" width="117" height="93" rx="12" fill="var(--sheet-2)" stroke="var(--line-strong)" stroke-width="1.5"/>${inner}</svg>`;
+  var share = (x, y, c) => `<g transform="translate(${x} ${y})" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M-6-2h-3v13H9V-2H6"/><path d="M0 5v-16M-5-6l5-5 5 5"/></g>`;
+  var row = (y, on, w = 58) => `<rect x="12" y="${y}" width="96" height="19" rx="5" fill="${on ? "var(--yellow)" : "var(--ground-2)"}"/><rect x="20" y="${y + 7}" width="${w}" height="5" rx="2.5" fill="${on ? "var(--on-yellow)" : "var(--line-strong)"}"/>`;
+  var plus = (y) => `<path d="M91 ${y + 5}h9v9h-9zM95.5 ${y + 7.2}v4.6M93.2 ${y + 9.5}h4.6" fill="none" stroke="var(--on-yellow)" stroke-width="1.5"/>`;
+  var PIC = {
+    iosShare: PH(`<rect x="10" y="66" width="100" height="20" rx="10" fill="var(--ground-2)"/><circle cx="96" cy="76" r="8" fill="var(--yellow)"/><g fill="var(--on-yellow)"><circle cx="92" cy="76" r="1.4"/><circle cx="96" cy="76" r="1.4"/><circle cx="100" cy="76" r="1.4"/></g><circle cx="60" cy="34" r="19" fill="var(--yellow)"/>${share(60, 34, "var(--on-yellow)")}`),
+    add: PH(`${row(14, false, 44)}${row(38, true)}${plus(38)}${row(62, false, 50)}`),
+    confirm: PH(`<rect x="74" y="12" width="34" height="18" rx="9" fill="var(--yellow)"/><text x="91" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="var(--on-yellow)">Add</text><image href="assets/icon-192.png" x="14" y="38" width="30" height="30"/><rect x="52" y="44" width="50" height="6" rx="3" fill="var(--line-strong)"/><rect x="52" y="56" width="34" height="5" rx="2.5" fill="var(--line)"/>`),
+    dots: PH(`<rect x="10" y="12" width="82" height="18" rx="9" fill="var(--ground-2)"/><circle cx="103" cy="21" r="10" fill="var(--yellow)"/><g fill="var(--on-yellow)"><circle cx="103" cy="16" r="1.6"/><circle cx="103" cy="21" r="1.6"/><circle cx="103" cy="26" r="1.6"/></g>`)
+  };
+  var STEPS = {
+    ios: [
+      [PIC.iosShare, "Tap <b>Share</b>", "At the bottom of Safari. If you see three dots instead, tap them first, then Share."],
+      [PIC.add, "Tap <b>Add to Home Screen</b>", "Scroll down the list if it is not showing."],
+      [PIC.confirm, "Tap <b>Add</b>", "PhysioGuard is now on your home screen."]
+    ],
+    android: [
+      [PIC.dots, "Open the <b>Chrome menu</b>", "The three dots at the top right."],
+      [PIC.add, "Tap <b>Add to home screen</b>", "Then choose Install."],
+      [PIC.confirm, "Confirm", "PhysioGuard is now on your home screen."]
+    ]
+  };
+  function guide(target) {
+    const here = target === "ios" ? isIOS : isAndroid;
+    const url = location.origin + location.pathname;
+    const browser = target === "ios" ? "Safari" : "Chrome";
+    const phone = target === "ios" ? "iPhone" : "Android phone";
+    let note = "";
+    if (!here) note = `Open this link in ${browser} on your ${phone}, then follow the steps.`;
+    else if (inOtherApp) note = `You opened this inside another app. Copy the link and open it in ${browser} first.`;
+    const body = document.createElement("div");
+    body.innerHTML = `
+    ${note ? `<p class="mt-0 mb-3">${note}</p><div class="input-group mb-4"><input class="input" readonly value="${url.replace(/"/g, "&quot;")}" aria-label="Link to PhysioGuard" data-url /><button class="btn btn-ghost btn-sm" data-copy>${icon("copy")} Copy</button></div>` : ""}
+    <ol class="getapp-steps">${STEPS[target].map(([pic, t, d]) => `<li>${pic}<div><p>${t}</p><span>${d}</span></div></li>`).join("")}</ol>`;
+    const footer = document.createElement("div");
+    footer.className = "w-full";
+    footer.innerHTML = '<button class="btn btn-primary btn-block" data-ok>Got it</button>';
+    const m = openModal({ title: `Download on ${target === "ios" ? "iPhone" : "Android"}`, body, footer, size: "sm" });
+    footer.querySelector("[data-ok]").addEventListener("click", m.close);
+    body.querySelector("[data-copy]")?.addEventListener("click", async () => {
+      const field = body.querySelector("[data-url]");
+      try {
+        await navigator.clipboard.writeText(field.value);
+        toast("Link copied", "success", 2e3);
+      } catch {
+        field.select();
+        toast("Press copy on the selected link", "info");
+      }
+    });
+    refreshIcons(body);
+  }
+  function registerWorker() {
+    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((err) => console.warn("Offline mode is off", err));
+  }
+
   // js/app.js
   function boot() {
     store.init();
@@ -10141,10 +10365,14 @@ Anything medical or program changes go through ${clin}.`
     applyRole(store.ui.role, false);
     updateBadge();
     mountAccount($("#account-slot"));
+    mountInstall();
+    registerWorker();
+    lockZoom();
     const md = $("#mast-date");
     if (md) md.textContent = (/* @__PURE__ */ new Date()).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
     store.subscribe((reason) => {
       updateBadge();
+      renderHello();
       if (reason !== "nav") renderRail(pickSection);
       if (reason === "alert" && store.ui.role === "clinician") {
         const latest = store.state.alerts[0];
@@ -10183,7 +10411,7 @@ Anything medical or program changes go through ${clin}.`
     setChatVisible(role === "patient");
     if (role === "patient") render2();
     else render4();
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }
   async function pickSection(id) {
     const role = store.ui.role;
@@ -10198,7 +10426,7 @@ Anything medical or program changes go through ${clin}.`
     renderRail(pickSection);
     if (role === "patient") render2();
     else render4();
-    window.scrollTo({ top: 0 });
+    scrollToTop();
   }
   function bindNav() {
     $$(".role-switch button").forEach((b) => b.addEventListener("click", () => applyRole(b.dataset.role)));
@@ -10248,6 +10476,7 @@ Anything medical or program changes go through ${clin}.`
     const body = document.createElement("div");
     body.innerHTML = `
     <div class="flex flex-col gap-6">
+      ${isInstalled() ? "" : `<section data-getapp class="flex items-center justify-between gap-3 flex-wrap"><div><div class="font-bold">Download the app</div><div class="text-xs muted">Puts PhysioGuard on your home screen.</div></div>${installButtons()}</section>`}
       <section>
         <div class="flex items-center gap-2 mb-3"><div class="kpi-icon" style="background:var(--blue-50);color:var(--blue-ink);width:32px;height:32px">${icon("sparkles")}</div><div><div class="font-bold">Google Gemini (chatbot)</div><div class="text-xs muted">Optional. Without a key the built-in offline clinical engine answers.</div></div></div>
         <div class="grid gap-3 md:grid-cols-[1fr_200px]">
@@ -10294,6 +10523,7 @@ Anything medical or program changes go through ${clin}.`
     footer.innerHTML = `<button class="btn btn-ghost" data-modal-close>Close</button><button class="btn btn-primary" data-save>${icon("save")} Save settings</button>`;
     const m = openModal({ title: `${icon("settings-2")} Settings`, body, footer, size: "lg" });
     footer.querySelector("[data-modal-close]").addEventListener("click", m.close);
+    bindInstall(body);
     const read = () => ({
       geminiKey: body.querySelector("[data-gkey]").value.trim(),
       geminiModel: body.querySelector("[data-gmodel]").value.trim() || DEFAULT_GEMINI_MODEL,

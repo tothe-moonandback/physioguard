@@ -12,7 +12,7 @@ export default async (req) => {
   if (raw.length > MAX_BODY) return json({ error: { message: 'Request too large' } }, 413);
   let body;
   try { body = JSON.parse(raw); } catch { return json({ error: { message: 'Invalid JSON' } }, 400); }
-  const model = String(body.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash');
+  const model = String(body.model || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
   if (!ALLOWED_MODELS.test(model)) return json({ error: { message: 'Model not allowed' } }, 400);
   const payload = body.payload || {};
   // keep the output short and cheap regardless of what the browser asks for

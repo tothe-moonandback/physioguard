@@ -1,5 +1,5 @@
 // Patient side: one section per feature (Today, Check-up, Pain map, Progress, Check-ins, Learn, Rewards, Posture).
-import { store } from './store.js';
+import { store, GUEST_ID } from './store.js';
 import { EXERCISES, exerciseParams, errorLabel, targetText, fToAngle } from './exercises.js';
 import { streak, patientAccuracy, doneToday, latestSession, adherence, dailySeries, romSeries, painRange } from './analytics.js';
 import { accuracyLine, repsBar, multiLine } from './charts.js';
@@ -16,7 +16,8 @@ import { renderCompare } from './compare.js';
 import { exerciseSheet, printSheet, stampHtml, PRINT_CSS, PRINT_FONTS } from './sheet.js';
 import { ROM_TESTS } from './clinical.js';
 import { setChatVisible } from './chat.js';
-import { $, escapeHtml, icon, refreshIcons, toast, fmtDate, fmtDateTime, fmtDuration, downloadFile, dayKey } from './utils.js';
+import { firstName } from './auth.js';
+import { $, escapeHtml, icon, refreshIcons, toast, fmtDate, fmtDateTime, fmtDuration, downloadFile, dayKey, scrollToTop } from './utils.js';
 
 let root = null;
 let workout = null;
@@ -75,7 +76,8 @@ export function render() {
     return;
   }
   const p = store.activePatient;
-  if (!store.ui.onboarded || !p) {
+  const visitor = !store.ui.onboarded || !p;
+  if (visitor && sec === 'today') {
     root.innerHTML = welcomeGate();
     refreshIcons(root);
     root.querySelector('[data-start-checkup]').addEventListener('click', () => goSection('checkup'));
@@ -95,24 +97,61 @@ export function render() {
   };
   if (sec === 'today') {
     const left = p.prescription.exercises.filter((e) => !doneToday(p.id, e.exerciseId).length).length;
-    root.innerHTML = `${pageHead(`${greeting()}, ${p.name.split(' ')[0]}`, !p.prescription.exercises.length ? 'Your sheet is still empty.' : left ? `${left} ${left === 1 ? 'exercise' : 'exercises'} left on your sheet today.` : 'Everything on your sheet is done for today.', true)}<div data-banner-host></div><div data-sec></div>`;
+    root.innerHTML = `${pageHead(`${greeting()}${firstName() ? `, ${firstName()}` : ''}`, !p.prescription.exercises.length ? 'Your sheet is still empty.' : left ? `${left} ${left === 1 ? 'exercise' : 'exercises'} left on your sheet today.` : 'Everything on your sheet is done for today.', true)}<div data-banner-host></div><div data-sec></div>`;
     bindHead();
     renderBanner();
     renderToday(root.querySelector('[data-sec]'), p);
+  } else if (visitor) {
+    renderVisitorSection(sec, subtitles[sec] || '');
   } else {
     root.innerHTML = `${pageHead(sectionTitle('patient', sec), subtitles[sec] || '', true)}<div data-sec></div>`;
     bindHead();
-    const host = root.querySelector('[data-sec]');
-    if (sec === 'painmap') renderPainMap(host, p);
-    else if (sec === 'progress') renderProgress(host, p);
-    else if (sec === 'forms') renderProms(host, p);
-    else if (sec === 'learn') renderLearn(host, p);
-    else if (sec === 'rewards') renderRewards(host, p);
-    else if (sec === 'posture') renderPosture(host, p);
-    else if (sec === 'bodyscan') renderBodyScan(host, p);
-    else if (sec === 'compare') renderCompare(host, p);
+    renderSection(root.querySelector('[data-sec]'), sec, p);
   }
   refreshIcons(root);
+}
+
+function renderSection(host, sec, p, opts) {
+  if (sec === 'painmap') renderPainMap(host, p);
+  else if (sec === 'progress') renderProgress(host, p);
+  else if (sec === 'forms') renderProms(host, p);
+  else if (sec === 'learn') renderLearn(host, p);
+  else if (sec === 'rewards') renderRewards(host, p);
+  else if (sec === 'posture') renderPosture(host, p);
+  else if (sec === 'bodyscan') renderBodyScan(host, p);
+  else if (sec === 'compare') renderCompare(host, p, opts);
+}
+
+// ---------- Before a check-up ----------
+// Every section shows its content to someone who just opened the site. Lessons and scans work straight away and are
+// saved for them; sections that need history show Mariam's example until they have something of their own.
+const EXAMPLES = {
+  painmap: { what: "Mariam's pain map", own: 'Mark my own pain', has: () => store.getRecords('painMaps', GUEST_ID).length },
+  forms: { what: "Mariam's weekly check-ins", own: 'Fill in my own', has: () => store.getRecords('proms', GUEST_ID).length },
+  compare: { what: "Mariam's before and after", has: () => store.getRecords('bodyScans', GUEST_ID).length },
+  progress: { what: "Mariam's progress", has: () => false },
+  rewards: { what: "Mariam's rewards", has: () => Object.keys(store.getLessons(GUEST_ID)).length },
+};
+const ownView = new Set(); // sections where the visitor chose to fill in their own
+
+function renderVisitorSection(sec, sub) {
+  const ex = EXAMPLES[sec];
+  const sample = !!ex && !ex.has() && !ownView.has(sec);
+  const guest = { id: GUEST_ID, name: 'Guest', side: 'right', clinician: 'Awaiting PT review', source: 'self', prescription: { maxPain: 5, notes: '', exercises: [] } };
+  root.innerHTML = `${pageHead(sectionTitle('patient', sec), sub, false)}
+    ${sample ? `<div class="example-bar"><p><b>Example: ${ex.what}.</b>${ex.own ? '' : ' Yours starts with a check-up.'}</p><div class="flex flex-wrap gap-2">${ex.own ? `<button class="btn btn-ghost btn-sm" data-own>${icon('pencil')} ${ex.own}</button>` : ''}<button class="btn btn-primary btn-sm" data-start-checkup>${icon('stethoscope')} Start my check-up</button></div></div>` : ''}
+    <div data-shell ${sample ? 'class="is-example"' : ''}><div data-sec></div></div>`;
+  const host = root.querySelector('[data-sec]');
+  renderSection(host, sec, sample ? store.samplePatient : guest, sample ? { readOnly: true } : undefined);
+  if (!sample) return;
+  root.querySelector('[data-start-checkup]').addEventListener('click', () => goSection('checkup'));
+  if (ex.own) {
+    // the example cannot be edited, so nothing typed here could be mistaken for the visitor's own
+    host.inert = true;
+    const mine = () => { ownView.add(sec); render(); };
+    root.querySelector('[data-own]').addEventListener('click', mine);
+    root.querySelector('[data-shell]').addEventListener('click', () => toast(`This is an example. Press "${ex.own}" to use it yourself.`, 'info', 3000));
+  }
 }
 
 function welcomeGate() {
@@ -482,8 +521,8 @@ export function startWorkout(p, exerciseId) {
     document.body.classList.remove('in-workout');
     if (next === 'progress' || next === 'compare') window.dispatchEvent(new CustomEvent('pg:go', { detail: { role: 'patient', section: next } }));
     else render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop();
   });
   workout.start();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollToTop();
 }

@@ -8,8 +8,9 @@ import { initAutoSync, onSyncStatus, pushToCloud, pullFromCloud, testConnection,
 import { voice } from './voice.js';
 import { DEFAULT_GEMINI_MODEL, APP_VERSION, SUPABASE_TABLE } from './config.js';
 import { renderRail } from './nav.js';
-import { mountAccount } from './auth.js';
-import { $, $$, escapeHtml, icon, refreshIcons, openModal, toast, confirmDialog, downloadFile } from './utils.js';
+import { mountAccount, renderHello } from './auth.js';
+import { mountInstall, registerWorker, installButtons, bindInstall, isInstalled } from './install.js';
+import { $, $$, escapeHtml, icon, refreshIcons, openModal, toast, confirmDialog, downloadFile, scrollToTop, lockZoom } from './utils.js';
 
 function boot() {
   store.init();
@@ -21,10 +22,14 @@ function boot() {
   applyRole(store.ui.role, false);
   updateBadge();
   mountAccount($('#account-slot'));
+  mountInstall();
+  registerWorker();
+  lockZoom();
   const md = $('#mast-date');
   if (md) md.textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   store.subscribe((reason) => {
     updateBadge();
+    renderHello();
     if (reason !== 'nav') renderRail(pickSection);
     if (reason === 'alert' && store.ui.role === 'clinician') {
       const latest = store.state.alerts[0];
@@ -61,7 +66,7 @@ async function applyRole(role, confirmLeave = true) {
   setChatVisible(role === 'patient');
   if (role === 'patient') renderPatient();
   else renderClinician();
-  window.scrollTo({ top: 0 });
+  scrollToTop();
 }
 
 async function pickSection(id) {
@@ -77,7 +82,7 @@ async function pickSection(id) {
   renderRail(pickSection);
   if (role === 'patient') renderPatient();
   else renderClinician();
-  window.scrollTo({ top: 0 });
+  scrollToTop();
 }
 
 function bindNav() {
@@ -128,6 +133,7 @@ function openSettings() {
   const body = document.createElement('div');
   body.innerHTML = `
     <div class="flex flex-col gap-6">
+      ${isInstalled() ? '' : `<section data-getapp class="flex items-center justify-between gap-3 flex-wrap"><div><div class="font-bold">Download the app</div><div class="text-xs muted">Puts PhysioGuard on your home screen.</div></div>${installButtons()}</section>`}
       <section>
         <div class="flex items-center gap-2 mb-3"><div class="kpi-icon" style="background:var(--blue-50);color:var(--blue-ink);width:32px;height:32px">${icon('sparkles')}</div><div><div class="font-bold">Google Gemini (chatbot)</div><div class="text-xs muted">Optional. Without a key the built-in offline clinical engine answers.</div></div></div>
         <div class="grid gap-3 md:grid-cols-[1fr_200px]">
@@ -174,6 +180,7 @@ function openSettings() {
   footer.innerHTML = `<button class="btn btn-ghost" data-modal-close>Close</button><button class="btn btn-primary" data-save>${icon('save')} Save settings</button>`;
   const m = openModal({ title: `${icon('settings-2')} Settings`, body, footer, size: 'lg' });
   footer.querySelector('[data-modal-close]').addEventListener('click', m.close);
+  bindInstall(body);
 
   const read = () => ({
     geminiKey: body.querySelector('[data-gkey]').value.trim(),

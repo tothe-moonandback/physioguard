@@ -1,4 +1,5 @@
 // Safety-Guided AI Rehab Care Assistant: deterministic EN/AR red-flag triage + Gemini + offline clinical engine.
+import { firstName } from './auth.js';
 import { store } from './store.js';
 import { EXERCISES, errorLabel, errorInfo, exerciseParams, targetText } from './exercises.js';
 import { GEMINI_ENDPOINT, DEFAULT_GEMINI_MODEL, PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from './config.js';
@@ -295,7 +296,7 @@ function offlineReply(patient, text) {
   const ar = isArabic(text);
   const intent = INTENTS.find((i) => i.re.test(text))?.id || null;
   const exId = detectExercise(text);
-  const name = patient.name.split(' ')[0];
+  const name = firstName();
   const clin = patient.clinician;
   const maxPain = patient.prescription.maxPain;
 
@@ -371,8 +372,8 @@ function offlineReply(patient, text) {
     return {
       intent,
       text: ar
-        ? `أهلاً يا ${name}، أنا مساعد PhysioGuard. أقدر أشرحلك تمارينك، أحللك آخر جلسة، أو أساعدك لو عندك ألم. عامل إيه النهارده؟`
-        : `Hi ${name}, I'm your PhysioGuard care assistant. I can explain your exercises, review your last session, or help if something hurts. How are you feeling today?`,
+        ? `أهلاً${name ? ` يا ${name}` : ''}، أنا مساعد PhysioGuard. أقدر أشرحلك تمارينك، أحللك آخر جلسة، أو أساعدك لو عندك ألم. عامل إيه النهارده؟`
+        : `Hi${name ? ` ${name}` : ''}, I'm your PhysioGuard care assistant. I can explain your exercises, review your last session, or help if something hurts. How are you feeling today?`,
     };
   }
   return {

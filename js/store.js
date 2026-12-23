@@ -1,7 +1,12 @@
 // Data Layer: single source of truth persisted in localStorage, with pub/sub + cross-tab sync.
 import { STORAGE_KEY, SETTINGS_KEY, DEFAULT_SETTINGS } from './config.js';
 import { uid } from './utils.js';
-import { buildSeedState, demoPictures } from './seed.js';
+import { buildSeedState, demoPictures, renameOldDemo } from './seed.js';
+
+// Before a check-up a visitor has no patient record. What they save is kept under GUEST_ID and moves to their
+// record when the check-up creates one. SAMPLE_ID is a read-only example: it is built in memory, never saved.
+export const GUEST_ID = 'guest';
+export const SAMPLE_ID = 'pt_sample';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -91,9 +96,31 @@ class Store {
     this._emit(reason);
   }
 
+  /** The example patient's records for SAMPLE_ID, otherwise the real saved state. */
+  _src(patientId) {
+    if (patientId !== SAMPLE_ID) return this.state;
+    if (!this._sample) this._sample = JSON.parse(JSON.stringify(buildSeedState()).replaceAll('pt_omar', SAMPLE_ID));
+    return this._sample;
+  }
+
+  get samplePatient() {
+    return this._src(SAMPLE_ID).patients.find((p) => p.id === SAMPLE_ID);
+  }
+
+  /** Moves what a visitor saved before their check-up to their new patient record. */
+  adoptGuest(patientId) {
+    ['painMaps', 'painLogs', 'proms', 'postureChecks', 'bodyScans', 'snapshots'].forEach((k) => (this.state[k] || []).forEach((r) => { if (r.patientId === GUEST_ID) r.patientId = patientId; }));
+    if (this.state.lessons[GUEST_ID]) {
+      this.state.lessons[patientId] = { ...this.state.lessons[GUEST_ID], ...(this.state.lessons[patientId] || {}) };
+      delete this.state.lessons[GUEST_ID];
+    }
+    this.commit('patient');
+  }
+
   /** Adds collections introduced after v1 so older saved data keeps working. */
   _migrate() {
     const st = this.state;
+    renameOldDemo(st);
     ['painLogs', 'alerts', 'evalPose', 'evalChat', 'screenings', 'painMaps', 'proms', 'gonioTrials', 'caseAttempts', 'postureChecks', 'practicals'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = []; });
     // v3: saved demo workspaces get the demo pictures too; real accounts start empty
     ['snapshots', 'bodyScans'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = demoPictures(st)[k]; });
@@ -141,7 +168,7 @@ class Store {
   }
 
   getRecords(kind, patientId) {
-    return (this.state[kind] || [])
+    return (this._src(patientId)[kind] || [])
       .filter((r) => !patientId || r.patientId === patientId)
       .sort((a, b) => new Date(a.date) - new Date(b.date));
   }
@@ -155,7 +182,7 @@ class Store {
   }
 
   getLessons(patientId) {
-    return this.state.lessons[patientId] || {};
+    return this._src(patientId).lessons[patientId] || {};
   }
 
   setLesson(patientId, lessonId, patch) {
@@ -180,7 +207,7 @@ class Store {
   }
 
   getPatient(id) {
-    return this.state.patients.find((p) => p.id === id) || null;
+    return (id === SAMPLE_ID ? [this.samplePatient] : this.state.patients).find((p) => p.id === id) || null;
   }
 
   getPatientByCode(code) {
@@ -228,7 +255,7 @@ class Store {
 
   // ---------- Sessions & pain ----------
   getSessions(patientId) {
-    return this.state.sessions
+    return this._src(patientId).sessions
       .filter((s) => !patientId || s.patientId === patientId)
       .sort((a, b) => new Date(a.date) - new Date(b.date));
   }
@@ -248,7 +275,7 @@ class Store {
   }
 
   getPainLogs(patientId) {
-    return this.state.painLogs
+    return this._src(patientId).painLogs
       .filter((l) => !patientId || l.patientId === patientId)
       .sort((a, b) => new Date(a.date) - new Date(b.date));
   }

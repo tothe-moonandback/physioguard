@@ -203,3 +203,18 @@ export function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Phones scroll the main column (the page itself stays put); larger screens scroll the window. */
+export function scrollToTop() {
+  document.querySelector('main.main')?.scrollTo({ top: 0 });
+  window.scrollTo(0, 0);
+}
+
+/** iPhone ignores user-scalable=no, so pinch zoom is stopped here; also undoes the shift the keyboard leaves behind. */
+export function lockZoom() {
+  ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('focusout', () => setTimeout(() => {
+    if (window.matchMedia('(max-width: 760px)').matches && !document.activeElement?.matches('input, textarea, select')) window.scrollTo(0, 0);
+  }, 60));
+}

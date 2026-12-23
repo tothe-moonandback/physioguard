@@ -2,7 +2,7 @@
 
 Smart home-rehab pose coach, safety-guided care chatbot and clinical analytics dashboard for the **MSA University Faculty of Physical Therapy outpatient clinics** (CS100x project).
 
-There's nothing to install. `js/bundle.js` is a pre-built copy of the `js/` modules; if you edit any file in `js/`, run `npm run build` (needs Node) to refresh it. It's plain HTML, CSS and ES-module JavaScript, with the libraries served from the `vendor/` folder, so a slow or blocked CDN can't stop the page (fonts load from Google on the side):
+There's nothing to install. `js/bundle.js` is a pre-built copy of the `js/` modules; if you edit any file in `js/`, run `npm run build` (needs Node) to refresh it. It's plain HTML, CSS and ES-module JavaScript, with the libraries served from the `vendor/` folder, fonts included, so a slow or blocked CDN can't stop the page:
 
 | Library | Used for |
 |---|---|
@@ -11,7 +11,7 @@ There's nothing to install. `js/bundle.js` is a pre-built copy of the `js/` modu
 | Tailwind CSS v4 (browser build) + `styles.css` | Layout utilities and the custom design system |
 | Lucide 1.94 | Icons |
 | Web Speech API | Hands-free voice coach (English / Egyptian Arabic) |
-| Google Gemini (`gemini-2.5-flash`) via Netlify Function | Optional live chatbot |
+| Google Gemini (`gemini-3.5-flash-lite`) via Netlify Function | Optional live chatbot |
 | Supabase Auth + REST | Google / email accounts, per-user data |
 
 ---
@@ -41,9 +41,9 @@ The first time you open the live camera it downloads about 6 MB (WASM runtime pl
 ### Demo access codes
 | Patient | Code | Program |
 |---|---|---|
-| Omar Khaled (shoulder, rotator cuff) | `MSA-7K2Q` | Shoulder abduction + elbow flexion |
-| Salma Hassan (knee OA) | `MSA-4SH9` | Mini-squat (has the active red flag) |
-| Youssef Adel (elbow stiffness) | `MSA-Y3A8` | Elbow flexion + shoulder abduction |
+| Mariam Khaled (shoulder, rotator cuff) | `MSA-7K2Q` | Shoulder abduction + elbow flexion |
+| Mariam Hassan (knee OA) | `MSA-4SH9` | Mini-squat (has the active red flag) |
+| Mariam Adel (elbow stiffness) | `MSA-Y3A8` | Elbow flexion + shoulder abduction |
 
 ---
 
@@ -88,7 +88,7 @@ No policy lets anyone write to `physioguard_staff` from the app, so nobody can m
 
 **Adding a PT/staff member:** they sign in once, then in Supabase go to **Authentication → Users**, copy their user id and run:
 ```sql
-insert into public.physioguard_staff (user_id, name, role) values ('<user-id>', 'Nour El-Sayed', 'PT Intern');
+insert into public.physioguard_staff (user_id, name, role) values ('<user-id>', 'Mariam El-Sayed', 'PT Intern');
 ```
 
 ### 2.2 Google sign-in
@@ -219,6 +219,14 @@ Before: **Settings → Reset demo data**, volume up, and open the app in two win
 | 4:30 | Clinic → **AI eval** | How we measured the AI's accuracy honestly. |
 
 ---
+
+## Home screen app (v3.1)
+
+- **Download the app** (top of every page, and in Settings) installs PhysioGuard on the home screen. On Android, Chrome shows its real install prompt. Apple gives websites no install call, so the iPhone button opens a three-step guide.
+- `sw.js` always asks the network first and uses its saved copy only offline, so a new version shows on the next open. When you release, change the version in `js/config.js`, `package.json` and `CACHE` in `sw.js`.
+- On phones only the middle column scrolls. Pinch zoom is off.
+- Every example person is called Mariam. Nobody is greeted by name until they sign in, then the greeting uses the name on their account.
+- Every section opens with content before a check-up. Learn, Body scan and Desk posture work straight away. Pain map, Progress, Before and after, Check-ins and Rewards show a labelled example that is built in memory and never saved. What a visitor saves moves to their record after the check-up.
 
 ## 5. Using the evaluation logger for your report
 

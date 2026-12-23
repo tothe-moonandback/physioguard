@@ -33,7 +33,7 @@ const T = {
     normal: 'Your movement looks within the usual range. That is good news. Pain can still come from the causes above, so a physiotherapist check is the best next step. You can still learn and track your pain here.',
     referral: "Back and neck pain can't be tested safely with this camera yet. Most cases get better with staying active and a guided program. Please book a physiotherapy assessment so they can pick the right exercises.",
     nameQ: 'What should we call you? Your PT will see this name.',
-    namePh: 'Your first name',
+    namePh: 'e.g. Mariam',
     save: 'Save and see my plan',
     goPlan: 'Open my plan',
     learn: 'Open Learn',
@@ -66,7 +66,7 @@ const T = {
     normal: 'حركتك في المعدل الطبيعي، ودي حاجة كويسة. بس الوجع ممكن يكون من الأسباب اللي فوق، فأحسن خطوة إنك تكشف عند أخصائي علاج طبيعي. وتقدر تتعلم وتتابع وجعك هنا.',
     referral: 'وجع الضهر والرقبة مش هينفع نختبره بالكاميرا بأمان لسه. أغلب الحالات بتتحسن بالحركة وبرنامج مظبوط. احجز كشف علاج طبيعي عشان يحددولك التمارين الصح.',
     nameQ: 'نناديك بإيه؟ الأخصائي هيشوف الاسم ده.',
-    namePh: 'اسمك الأول',
+    namePh: 'مثلا: مريم',
     save: 'احفظ وشوف برنامجي',
     goPlan: 'افتح برنامجي',
     learn: 'افتح التعلم',
@@ -402,6 +402,7 @@ function ensurePatient(name) {
     source: 'self',
     prescription: { maxPain: 5, notes: 'Starter program from the self check-up. A PT will review and adjust it.', exercises: [] },
   });
+  store.adoptGuest(p.id);
   store.setActivePatient(p.id);
   store.setOnboarded(true);
   return p;

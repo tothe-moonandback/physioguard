@@ -4,3 +4,9 @@
 
 [functions]
   directory = "netlify/functions"
+
+# The worker decides what is offline: browsers must always fetch its latest version.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

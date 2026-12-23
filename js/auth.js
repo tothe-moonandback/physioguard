@@ -3,10 +3,10 @@
 // security: only the owner and clinic staff can read it). Staff accounts are listed in physioguard_staff
 // and can load every patient account into the clinic dashboard. Without Supabase settings the app runs
 // in guest mode on this device only.
-import { store } from './store.js';
+import { store, GUEST_ID } from './store.js';
 import { STORAGE_KEY, PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from './config.js';
 import { buildSeedState } from './seed.js';
-import { escapeHtml, icon, refreshIcons, toast, openModal, confirmDialog } from './utils.js';
+import { escapeHtml, icon, refreshIcons, toast, openModal, confirmDialog, scrollToTop } from './utils.js';
 
 const AUTH_KEY = 'physioguard.auth.v1';
 const GUEST_KEY = 'physioguard.guest.v1';
@@ -133,6 +133,8 @@ function emptyState() {
 function docFor(state, ownerId, strict = false) {
   // strict: staff writing back a patient's account must never include the clinic's own local patients
   const ids = new Set(state.patients.filter((p) => (strict ? p.ownerId : p.ownerId || ownerId) === ownerId).map((p) => p.id));
+  // a signed-in visitor who has not done a check-up yet: keep what they saved so far
+  if (!strict) ids.add(GUEST_ID);
   const by = (arr) => (arr || []).filter((r) => ids.has(r.patientId));
   const keyed = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => ids.has(k)));
   return {
@@ -197,7 +199,7 @@ export async function pullAllPatients({ quiet = false } = {}) {
     const ids = new Set(doc.patients.map((p) => p.id));
     st.patients = st.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
     ['sessions', 'painLogs', 'alerts', 'screenings', 'painMaps', 'proms', 'postureChecks', 'snapshots', 'bodyScans'].forEach((k) => {
-      st[k] = (st[k] || []).filter((r) => !ids.has(r.patientId)).concat(doc[k] || []);
+      st[k] = (st[k] || []).filter((r) => !ids.has(r.patientId)).concat((doc[k] || []).filter((r) => ids.has(r.patientId)));
     });
     ['chats', 'lessons'].forEach((k) => { st[k] = { ...(st[k] || {}), ...(doc[k] || {}) }; });
     ownerHashes.set(owner, JSON.stringify(docFor(st, owner, true)));
@@ -254,7 +256,22 @@ export function mountAccount(el) {
   initAuth().catch((err) => console.warn('Auth init failed', err));
 }
 
+/** First name of the signed-in account, or '' for guests: nobody is greeted by name before signing in. */
+export function firstName() {
+  return (session?.user?.name || '').trim().split(/\s+/)[0];
+}
+
+/** Top bar: the product name for guests, a greeting by name once signed in. */
+export function renderHello() {
+  const el = document.getElementById('mast-hello');
+  if (!el) return;
+  const name = firstName();
+  el.textContent = name ? `Hi, ${name}` : 'PhysioGuard';
+  el.classList.toggle('is-brand', !name);
+}
+
 function renderSlot() {
+  renderHello();
   if (!slot) return;
   const u = currentUser();
   if (u) {
@@ -313,8 +330,8 @@ export function openAuthPage() {
         <button class="btn btn-google" data-google ${ready ? '' : 'disabled'}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>
         <div class="or-rule">or with email</div>
         <form class="flex flex-col gap-3" data-form>
-          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" /></div>
-          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" required /></div>
+          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" placeholder="e.g. Mariam" /></div>
+          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" placeholder="mariam@example.com" required /></div>
           <div class="field"><label class="label" for="au-pass">Password</label><input id="au-pass" class="input" type="password" data-pass autocomplete="current-password" minlength="6" required /></div>
           <button class="btn btn-primary btn-lg" type="submit" data-submit ${ready ? '' : 'disabled'}>Sign in</button>
         </form>
@@ -325,6 +342,7 @@ export function openAuthPage() {
   const hidden = views.filter((v) => !v.hidden);
   hidden.forEach((v) => { v.hidden = true; });
   main.appendChild(page);
+  scrollToTop();
   refreshIcons(page);
   let modeUp = false;
   const close = () => { page.remove(); hidden.forEach((v) => { v.hidden = false; }); };

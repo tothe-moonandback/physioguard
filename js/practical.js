@@ -6,7 +6,7 @@ import { buildBody, projectToImage } from './figure.js';
 import { personSvg, fitPoses } from './person.js';
 import { unpackPose, packPose } from './capture.js';
 import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
-import { escapeHtml, icon, refreshIcons, toast, downloadFile, toCsv, fmtDateTime } from './utils.js';
+import { escapeHtml, icon, refreshIcons, toast, downloadFile, toCsv, fmtDateTime, scrollToTop } from './utils.js';
 
 const W = 640; const H = 560;
 const STATION_SEC = 180;
@@ -32,18 +32,18 @@ export const JOINTS = {
 };
 
 export const STATION_CASES = [
-  { id: 'p1', joint: 'shoulder_abd', side: 'right', angle: 95, who: 'Mona, 48, teacher', story: 'Type 2 diabetes. Her right shoulder has been getting stiffer for four months. She cannot reach a shelf or fasten her clothes behind her back. She lifts her arm to the side as far as it goes.',
+  { id: 'p1', joint: 'shoulder_abd', side: 'right', angle: 95, who: 'Mariam, 48, teacher', story: 'Type 2 diabetes. Her right shoulder has been getting stiffer for four months. She cannot reach a shelf or fasten her clothes behind her back. She lifts her arm to the side as far as it goes.',
     next: { options: ['Compare passive range and external rotation on both sides', 'Start heavy overhead presses', 'Put the arm in a sling for a month'], correct: 0, why: 'In a frozen shoulder passive range is lost too, and external rotation usually goes first. Testing it separates a stiff joint from a weak or painful one.' } },
-  { id: 'p2', joint: 'elbow_flex', side: 'right', angle: 108, who: 'Youssef, 61, retired driver', story: 'Distal humerus fracture. The cast came off four weeks ago and he cannot bring food to his mouth with that hand. He bends his elbow as far as he can.',
+  { id: 'p2', joint: 'elbow_flex', side: 'right', angle: 108, who: 'Mariam, 61, retired driver', story: 'Distal humerus fracture. The cast came off four weeks ago and she cannot bring food to her mouth with that hand. She bends her elbow as far as she can.',
     next: { options: ['Push the elbow hard into full flexion', 'Check the end-feel, then gentle active range within comfort', 'Wait another month before moving it'], correct: 1, why: 'Forceful stretching of a stiff elbow after a fracture can make it worse. Frequent, comfortable active movement comes first.' } },
-  { id: 'p3', joint: 'knee_flex', side: 'left', angle: 96, who: 'Hagar, 67, grandmother of five', story: 'Left total knee replacement three weeks ago. Getting up from a low sofa is hard. Seated, she slides her heel back under the chair as far as it goes.',
+  { id: 'p3', joint: 'knee_flex', side: 'left', angle: 96, who: 'Mariam, 67, grandmother of five', story: 'Left total knee replacement three weeks ago. Getting up from a low sofa is hard. Seated, she slides her heel back under the chair as far as it goes.',
     next: { options: ['Tell her the knee is as good as it will get', 'Send her home with no exercises', 'Check the calf for pain, heat and swelling, then carry on with range work'], correct: 2, why: 'Clots are a real risk in the weeks after knee replacement, so the calf check comes first. Range is still expected to improve.' } },
-  { id: 'p4', joint: 'hip_abd', side: 'right', angle: 23, who: 'Ali, 60, shop owner', story: 'Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, he lifts his leg out to the side.',
+  { id: 'p4', joint: 'hip_abd', side: 'right', angle: 23, who: 'Mariam, 60, shop owner', story: 'Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, she lifts her leg out to the side.',
     next: { options: ['Steady the pelvis and measure again before you write it down', 'Add the trunk lean to the hip reading', 'Measure only the good side'], correct: 0, why: 'Hitching the pelvis or leaning away makes hip abduction look bigger than it is. Fix the pelvis so you measure the hip and not the back.' } },
-  { id: 'p5', joint: 'hip_flex', side: 'left', angle: 116, who: 'Dina, 22, footballer', story: 'Left thigh strain eight weeks ago, no pain now. She wants to play on Friday. Standing, she pulls her knee up toward her chest.',
+  { id: 'p5', joint: 'hip_flex', side: 'left', angle: 116, who: 'Mariam, 22, footballer', story: 'Left thigh strain eight weeks ago, no pain now. She wants to play on Friday. Standing, she pulls her knee up toward her chest.',
     next: { options: ['Clear her to play from this one number', 'Compare with the other side and test strength and sprinting first', 'Ban sport for six months'], correct: 1, why: 'Full range is only one part of return to sport. Strength, side-to-side comparison and sport-specific tests matter more.' } },
-  { id: 'p6', joint: 'shoulder_flex', side: 'right', angle: 166, who: 'Tarek, 30, swimmer', story: 'Right shoulder ache after long training days, none at rest. He lifts his arm forward and up as far as it goes.',
-    next: { options: ['Stretch the shoulder until it goes past 200°', 'Stop all exercise', 'Record it as full, then look at strength and training load'], correct: 2, why: 'His range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much he trains.' } },
+  { id: 'p6', joint: 'shoulder_flex', side: 'right', angle: 166, who: 'Mariam, 30, swimmer', story: 'Right shoulder ache after long training days, none at rest. She lifts her arm forward and up as far as it goes.',
+    next: { options: ['Stretch the shoulder until it goes past 200°', 'Stop all exercise', 'Record it as full, then look at strength and training load'], correct: 2, why: 'Her range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much she trains.' } },
 ];
 const MOVES = Object.values(JOINTS).map((j) => j.name);
 
@@ -118,7 +118,7 @@ function renderHome(body) {
   };
   body.innerHTML = `
     <div class="pr-start">
-      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student)}" autocomplete="off" placeholder="Written on the mark sheet" /></div>
+      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student)}" autocomplete="off" placeholder="e.g. Mariam" /></div>
       <fieldset class="pr-src"><legend class="label">Patient</legend>
         <label class="check"><input type="radio" name="src" value="figure" ${source === 'figure' ? 'checked' : ''}/> Drawn patient</label>
         <label class="check"><input type="radio" name="src" value="camera" ${source === 'camera' ? 'checked' : ''}/> A classmate on camera</label>
@@ -136,7 +136,7 @@ function renderHome(body) {
   refreshIcons(body);
   body.querySelector('[data-student]').addEventListener('input', (e) => { student = e.target.value; });
   body.querySelectorAll('[name="src"]').forEach((r) => r.addEventListener('change', () => { source = r.value; }));
-  const begin = (mode, queue) => { st = { mode, queue, i: 0, results: [] }; newStation(); renderPractical(body); window.scrollTo({ top: 0 }); };
+  const begin = (mode, queue) => { st = { mode, queue, i: 0, results: [] }; newStation(); renderPractical(body); scrollToTop(); };
   body.querySelector('[data-exam]').addEventListener('click', () => {
     if (!student.trim()) { toast('Write the student name first, the marks are saved under it', 'warning'); body.querySelector('[data-student]').focus(); return; }
     begin('exam', STATION_CASES.map((c) => [Math.random(), c.id]).sort((a, b) => a[0] - b[0]).slice(0, STATIONS).map((x) => x[1]));
@@ -264,7 +264,7 @@ function handIn(body) {
   st.results.push({ c, m });
   if (st.mode === 'exam') { st.i += 1; if (st.i < st.queue.length) newStation(); } else st.marked = m;
   renderPractical(body);
-  if (st.mode === 'exam') window.scrollTo({ top: 0 });
+  if (st.mode === 'exam') scrollToTop();
 }
 
 function markHtml(m) {

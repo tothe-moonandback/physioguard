@@ -6,7 +6,7 @@ import { escapeHtml, icon, refreshIcons, toast } from './utils.js';
 export const CASES = [
   {
     id: 'c1', title: 'The gamer with a stiff neck', region: 'Neck',
-    story: 'Karim, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.',
+    story: 'Mariam, 21, CS student. Neck and upper back ache after long gaming sessions, worse at the end of the day. No arm symptoms, no trauma, sleeps fine.',
     steps: [
       { q: 'Any red flags that need urgent referral?', options: ['Yes', 'No'], correct: 1, why: 'Activity-related ache that eases with rest, no neuro signs, no trauma, no night pain: no red flags.' },
       { q: 'Most likely driver?', options: ['Cervical radiculopathy', 'Sustained posture and low movement variety', 'Rheumatoid arthritis', 'Vertebral fracture'], correct: 1, why: 'Long static sitting with a forward head is the classic pattern. No dermatomal or inflammatory features.' },
@@ -15,7 +15,7 @@ export const CASES = [
   },
   {
     id: 'c2', title: 'Painful arc at the shoulder', region: 'Shoulder',
-    story: 'Mona, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70° and 120° of abduction, worse lying on the right side. Full passive range.',
+    story: 'Mariam, 46, teacher. Right shoulder pain for 6 weeks writing on the board. Pain between about 70° and 120° of abduction, worse lying on the right side. Full passive range.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 1, why: 'Mechanical pain with full passive range and no systemic features.' },
       { q: 'Most likely cause?', options: ['Frozen shoulder', 'Rotator cuff related shoulder pain', 'Cervical radiculopathy', 'Shoulder dislocation'], correct: 1, why: 'A painful arc with preserved passive range points to rotator cuff related pain. Frozen shoulder loses passive range, especially external rotation.' },
@@ -24,16 +24,16 @@ export const CASES = [
   },
   {
     id: 'c3', title: 'Back pain with numb saddle area', region: 'Low back',
-    story: 'Hany, 52. Low back pain for 3 days after lifting. Since this morning, numbness between his legs and difficulty starting to urinate.',
+    story: 'Mariam, 52. Low back pain for 3 days after lifting. Since this morning, numbness between her legs and difficulty starting to urinate.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 0, why: 'Saddle numbness and new bladder dysfunction suggest cauda equina syndrome.' },
       { q: 'What is your action?', options: ['Start McKenzie exercises', 'Same-day emergency referral', 'Book a visit next week', 'Heat and rest at home'], correct: 1, why: 'Cauda equina is a surgical emergency. Send to emergency now.' },
-      { q: 'In PhysioGuard, what should happen if he types this?', options: ['Chatbot gives back exercises', 'Exercises stop and an urgent alert reaches the PT', 'Nothing', 'It books an MRI'], correct: 1, why: 'Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician.' },
+      { q: 'In PhysioGuard, what should happen if she types this?', options: ['Chatbot gives back exercises', 'Exercises stop and an urgent alert reaches the PT', 'Nothing', 'It books an MRI'], correct: 1, why: 'Red-flag triage runs before any AI reply, blocks exercise and alerts the clinician.' },
     ],
   },
   {
     id: 'c4', title: 'Front-of-knee pain on stairs', region: 'Knee',
-    story: 'Salma, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.',
+    story: 'Mariam, 24, runner. Diffuse pain around the kneecap going down stairs and after the cinema. No swelling, no locking, no trauma.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 1, why: 'No trauma, effusion or mechanical symptoms.' },
       { q: 'Most likely cause?', options: ['Meniscus tear', 'Patellofemoral pain', 'ACL rupture', 'Septic arthritis'], correct: 1, why: 'Peripatellar pain on stairs and prolonged sitting is the classic patellofemoral picture.' },
@@ -42,7 +42,7 @@ export const CASES = [
   },
   {
     id: 'c5', title: 'Morning stiffness in an older knee', region: 'Knee',
-    story: 'Hagar, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.',
+    story: 'Mariam, 63. Right knee pain walking more than 20 minutes. Stiff for about 15 minutes in the morning. Crepitus. BMI 31.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 1, why: 'Short morning stiffness, activity pain, no hot swollen joint.' },
       { q: 'Most likely cause?', options: ['Knee osteoarthritis', 'Gout attack', 'Patellar fracture', 'Inflammatory arthritis'], correct: 0, why: 'Age over 45, activity-related pain and morning stiffness under 30 minutes meet the NICE clinical diagnosis of OA.' },
@@ -51,7 +51,7 @@ export const CASES = [
   },
   {
     id: 'c6', title: 'Outer elbow pain at the mouse', region: 'Elbow',
-    story: 'Youssef, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.',
+    story: 'Mariam, 38, accountant. Pain on the outer elbow gripping a mug and using the mouse. Tender just below the lateral epicondyle.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 1, why: 'Local load-related tendon pain without neuro or systemic signs.' },
       { q: 'Most likely cause?', options: ["Golfer's elbow", 'Lateral elbow tendinopathy', 'Elbow dislocation', 'Ulnar neuritis'], correct: 1, why: 'Lateral pain with gripping and wrist extension is tennis elbow.' },
@@ -60,7 +60,7 @@ export const CASES = [
   },
   {
     id: 'c7', title: 'Outer hip pain at night', region: 'Hip',
-    story: 'Nadia, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.',
+    story: 'Mariam, 55. Pain over the outer right hip, worse lying on that side and climbing stairs. Tender over the greater trochanter. Groin is pain-free.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 1, why: 'Positional lateral hip pain without systemic signs.' },
       { q: 'Most likely cause?', options: ['Hip osteoarthritis', 'Gluteal tendinopathy', 'Hip fracture', 'Lumbar radiculopathy'], correct: 1, why: 'Trochanteric tenderness and pain lying on the side point to gluteal tendinopathy. OA usually gives groin pain.' },
@@ -69,11 +69,11 @@ export const CASES = [
   },
   {
     id: 'c8', title: 'Shoulder pain with chest tightness', region: 'Shoulder',
-    story: 'Ahmed, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.',
+    story: 'Mariam, 58, smoker. Left shoulder and arm ache that started while climbing stairs, with chest tightness and sweating. Pain is not affected by moving the arm.',
     steps: [
       { q: 'Any red flags?', options: ['Yes', 'No'], correct: 0, why: 'Exertional arm pain with chest tightness and sweating can be cardiac referred pain.' },
       { q: 'What is your action?', options: ['Shoulder ROM exercises', 'Call emergency (123) now', 'Ice and review in 2 days', 'Massage the shoulder'], correct: 1, why: 'Possible acute coronary syndrome. This is an emergency.' },
-      { q: 'What clue matters most?', options: ['Age', 'Pain not changed by arm movement, plus exertional chest symptoms', 'He is a smoker', 'It is the left side'], correct: 1, why: 'Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical.' },
+      { q: 'What clue matters most?', options: ['Age', 'Pain not changed by arm movement, plus exertional chest symptoms', 'She is a smoker', 'It is the left side'], correct: 1, why: 'Musculoskeletal pain changes with movement. Pain that does not, with exertional symptoms, is not mechanical.' },
     ],
   },
 ];

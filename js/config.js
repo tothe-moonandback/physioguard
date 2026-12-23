@@ -1,5 +1,5 @@
 // PhysioGuard - central configuration (CDN versions, model paths, storage keys)
-export const APP_VERSION = '3.0.1';
+export const APP_VERSION = '3.1.0';
 
 export const MEDIAPIPE_VERSION = '1.4.0';
 const CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;

@@ -1,4 +1,5 @@
 // Floating AI Rehab Care Assistant drawer (bilingual EN/AR) with red-flag stop banner.
+import { firstName } from './auth.js';
 import { store } from './store.js';
 import { respond, geminiMode } from './chatbot.js';
 import { escapeHtml, icon, refreshIcons, isArabic, fmtDateTime } from './utils.js';
@@ -69,7 +70,7 @@ function render(force = false) {
     </div>
     ${openFlag ? `<div class="chat-stop">${icon('octagon-alert')}<div>Clinical stop active: pause all exercises. ${escapeHtml(p.clinician)} has been alerted and will contact you.</div></div>` : ''}
     <div class="chat-body" data-body>
-      ${msgs.length ? '' : `<div class="msg assistant">Hi ${escapeHtml(p.name.split(' ')[0])}, I'm your PhysioGuard care assistant. Ask me about your exercises, your last session, or how you're feeling. أقدر أرد عليك بالعربي كمان.\n\n<span class="text-xs muted">I can't diagnose or change your program. ${escapeHtml(p.clinician)} handles that.</span></div>`}
+      ${msgs.length ? '' : `<div class="msg assistant">Hi${firstName() ? ` ${escapeHtml(firstName())}` : ''}, I'm your PhysioGuard care assistant. Ask me about your exercises, your last session, or how you're feeling. أقدر أرد عليك بالعربي كمان.\n\n<span class="text-xs muted">I can't diagnose or change your program. ${escapeHtml(p.clinician)} handles that.</span></div>`}
       ${msgs.map((m) => `<div class="msg ${m.role} ${m.flagged ? 'flagged' : ''} ${m.triage ? 'triage' : ''}" ${isArabic(m.text) ? 'dir="rtl"' : ''}>${m.triage ? `<div class="font-extrabold mb-1" style="color:var(--bad)">${icon('siren')} Warning symptoms</div>` : ''}${fmt(m.text)}<div class="msg-meta">${fmtDateTime(m.ts)}${m.flagged ? ', sent to your PT' : ''}${m.engine === 'gemini' ? ', Gemini' : m.engine === 'offline' && m.role === 'assistant' ? ', offline engine' : ''}</div>${m.note ? `<div class="msg-meta">${escapeHtml(m.note)}</div>` : ''}</div>`).join('')}
       ${busy ? '<div class="typing"><span></span><span></span><span></span></div>' : ''}
     </div>

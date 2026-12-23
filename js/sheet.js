@@ -69,7 +69,7 @@ export const PRINT_CSS = `
 .hep-safe{border-top:2px solid var(--pine);padding-top:12px;margin-top:12px;font-size:14px}
 @media print{.printbtn{display:none}body{margin:0;max-width:none}@page{margin:12mm}}@media(max-width:560px){.hx{grid-template-columns:1fr}.hep-fields{grid-template-columns:1fr}.sheet{padding:18px}}`;
 
-export const PRINT_FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600&family=Kalam&family=Aref+Ruqaa&display=swap">';
+export const PRINT_FONTS = `<link rel="stylesheet" href="${new URL('vendor/fonts/fonts.css', document.baseURI).href}">`;
 
 export function printSheet(patientId) {
   const p = store.getPatient(patientId);

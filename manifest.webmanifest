@@ -1,10 +1,19 @@
 {
-  "name": "PhysioGuard home rehab",
+  "id": "./",
+  "name": "PhysioGuard",
   "short_name": "PhysioGuard",
   "description": "Symptom check-up, camera-coached exercises and progress tracking with your MSA physiotherapist.",
-  "start_url": "./index.html",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#EDF0F5",
-  "theme_color": "#1C2140",
-  "icons": [{ "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "orientation": "any",
+  "background_color": "#0A1A16",
+  "theme_color": "#0A1A16",
+  "categories": ["health", "medical"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

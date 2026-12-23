@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { EXERCISES } from './exercises.js';
 import { measure, SKELETON, LM } from './biomech.js';
 import { exercisePose, projectToImage } from './figure.js';
+import { paintPerson } from './person.js';
 import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons, toast, downloadFile, fmtDateTime, mulberry32 } from './utils.js';
 
@@ -158,6 +159,7 @@ function setupLive(body, canvas, ctx) {
       await startCamera(video);
       body.querySelector('[data-ov]').hidden = true;
       body.querySelector('[data-freeze]').disabled = false;
+      canvas.width = video.videoWidth || canvas.width; canvas.height = video.videoHeight || canvas.height;
       const j = LAB_JOINTS.find((x) => x.id === jointId);
       const loop = () => {
         raf = requestAnimationFrame(loop);
@@ -214,9 +216,7 @@ function drawFigure(ctx, canvas) {
   const W = canvas.width;
   const H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  const css = getComputedStyle(document.documentElement);
-  const cv = (n, f) => css.getPropertyValue(n).trim() || f;
-  ctx.fillStyle = cv('--sheet-2', '#F3F6F1');
+  ctx.fillStyle = '#DCE7DE';
   ctx.fillRect(0, 0, W, H);
   // project, then fit the whole body inside the canvas with a margin (keeps true proportions)
   const raw = projectToImage(trial.world, { yawDeg: trial.yaw, aspect: 1, zoom: 1, offsetY: 0 });
@@ -233,23 +233,20 @@ function drawFigure(ctx, canvas) {
   // the elbow-shoulder-hip and shoulder-hip-knee angles use the trunk side line as the fixed arm
   ctx.lineCap = 'round';
   const lw = Math.max(5, W / 90);
-  const seg = (a, b, on) => {
-    ctx.strokeStyle = on ? cv('--pine-3', '#2B6A5C') : cv('--line-strong', '#C6D0C2');
-    ctx.lineWidth = on ? lw * 1.3 : lw;
+  const seg = (a, b) => {
+    ctx.strokeStyle = '#F5C518';
+    ctx.lineWidth = lw * 0.55;
     ctx.beginPath(); ctx.moveTo(img[a].x * W, img[a].y * H); ctx.lineTo(img[b].x * W, img[b].y * H); ctx.stroke();
   };
-  SKELETON.filter(([a, b]) => !(hot.has(a) && hot.has(b))).forEach(([a, b]) => seg(a, b, false));
-  SKELETON.filter(([a, b]) => hot.has(a) && hot.has(b)).forEach(([a, b]) => seg(a, b, true));
-  if (tri[0] !== null && tri[2] !== null && !SKELETON.some(([a, b]) => (a === tri[0] && b === tri[1]) || (b === tri[0] && a === tri[1]))) seg(tri[0], tri[1], true);
-  // head
-  const nose = img[0];
-  ctx.fillStyle = cv('--line-strong', '#C6D0C2');
-  ctx.beginPath(); ctx.arc(nose.x * W, nose.y * H - lw, lw * 3.2, 0, Math.PI * 2); ctx.fill();
+  paintPerson(ctx, img, W, H);
+  SKELETON.filter(([a, b]) => hot.has(a) && hot.has(b)).forEach(([a, b]) => seg(a, b));
+  if (tri[0] !== null && tri[2] !== null && !SKELETON.some(([a, b]) => (a === tri[0] && b === tri[1]) || (b === tri[0] && a === tri[1]))) seg(tri[0], tri[1]);
+  if (tri[2] !== null && !SKELETON.some(([a, b]) => (a === tri[2] && b === tri[1]) || (b === tri[2] && a === tri[1]))) seg(tri[2], tri[1]);
   const v = img[tri[1]];
-  ctx.fillStyle = cv('--ink', '#0F3D35');
+  ctx.fillStyle = '#12261F';
   ctx.beginPath(); ctx.arc(v.x * W, v.y * H, lw * 0.9, 0, Math.PI * 2); ctx.fill();
   if (trial.revealed) {
-    ctx.fillStyle = cv('--yellow-ink', '#B08600');
+    ctx.fillStyle = '#12261F';
     ctx.font = `800 ${Math.round(W / 14)}px "Alexandria", sans-serif`;
     ctx.fillText(`${trial.ai}°`, v.x * W + lw * 2.5, v.y * H - lw * 1.5);
   }

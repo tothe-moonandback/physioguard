@@ -4,6 +4,7 @@ import { EXERCISES } from './exercises.js';
 import { measure, SKELETON, BODY_JOINTS } from './biomech.js';
 import { ROM_TESTS } from './clinical.js';
 import { exercisePose, projectToImage, VIEW_YAW } from './figure.js';
+import { paintPerson } from './person.js';
 import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons } from './utils.js';
 
@@ -81,6 +82,8 @@ export class RomCapture {
     this.host.querySelector('[data-sim-normal]').addEventListener('click', () => this.startSim('normal'));
     refreshIcons(this.host);
     this.resize = () => {
+      // live: the overlay uses the video's own size so the skeleton lands on the body
+      if (this.mode === 'live' && this.video.videoWidth) { this.canvas.width = this.video.videoWidth; this.canvas.height = this.video.videoHeight; return; }
       const r = this.canvas.getBoundingClientRect();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       this.canvas.width = Math.max(10, r.width * dpr);
@@ -184,7 +187,7 @@ export class RomCapture {
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    if (simulated) { ctx.fillStyle = '#0F3D35'; ctx.fillRect(0, 0, W, H); }
+    if (simulated) { ctx.fillStyle = '#0F3D35'; ctx.fillRect(0, 0, W, H); paintPerson(ctx, lm, W, H); }
     const P = (i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility ?? 1 });
     const lw = Math.max(3, W / 160);
     ctx.lineCap = 'round';

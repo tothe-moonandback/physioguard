@@ -24,7 +24,7 @@ function baseOptions(extra = {}) {
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: {
-        labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, color: PALETTE.ink, font: { family: FONT, size: 12, weight: '600' } },
+        labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, color: '#7C8F87', font: { family: FONT, size: 12, weight: '600' } },
       },
       tooltip: {
         backgroundColor: '#0F3D35', padding: 10, cornerRadius: 10, titleFont: { family: FONT, weight: '700' }, bodyFont: { family: FONT },
@@ -108,7 +108,7 @@ export function errorBars(canvas, labels, values) {
       plugins: { legend: { display: false }, tooltip: { backgroundColor: '#0F3D35', padding: 10, cornerRadius: 10, callbacks: { label: (c) => ` ${c.parsed.x} failed reps` } } },
       scales: {
         x: { beginAtZero: true, grid: { color: PALETTE.grid }, ticks: { color: '#7C8F87', precision: 0 }, border: { display: false } },
-        y: { grid: { display: false }, ticks: { color: PALETTE.ink, font: { size: 11, weight: '600' } }, border: { display: false } },
+        y: { grid: { display: false }, ticks: { color: '#8FA39A', font: { size: 11, weight: '600' } }, border: { display: false } },
       },
     }),
   });

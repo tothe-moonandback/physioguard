@@ -126,7 +126,7 @@ export async function initAuth() {
 // ---------- data per account ----------
 function emptyState() {
   const s = buildSeedState();
-  return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], ui: { role: 'patient', onboarded: false, section: { patient: 'checkup', clinician: 'overview' } } };
+  return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], practicals: [], snapshots: [], bodyScans: [], ui: { role: 'patient', onboarded: false, section: { patient: 'checkup', clinician: 'overview' } } };
 }
 
 /** Patient's records only (everything keyed to their patient ids). */
@@ -139,7 +139,7 @@ function docFor(state, ownerId, strict = false) {
     version: 2,
     patients: state.patients.filter((p) => ids.has(p.id)).map((p) => ({ ...p, ownerId })),
     sessions: by(state.sessions), painLogs: by(state.painLogs), alerts: by(state.alerts), screenings: by(state.screenings),
-    painMaps: by(state.painMaps), proms: by(state.proms), postureChecks: by(state.postureChecks),
+    painMaps: by(state.painMaps), proms: by(state.proms), postureChecks: by(state.postureChecks), snapshots: by(state.snapshots), bodyScans: by(state.bodyScans),
     chats: keyed(state.chats), lessons: keyed(state.lessons),
   };
 }
@@ -196,7 +196,7 @@ export async function pullAllPatients({ quiet = false } = {}) {
     if (!doc || !Array.isArray(doc.patients)) return;
     const ids = new Set(doc.patients.map((p) => p.id));
     st.patients = st.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
-    ['sessions', 'painLogs', 'alerts', 'screenings', 'painMaps', 'proms', 'postureChecks'].forEach((k) => {
+    ['sessions', 'painLogs', 'alerts', 'screenings', 'painMaps', 'proms', 'postureChecks', 'snapshots', 'bodyScans'].forEach((k) => {
       st[k] = (st[k] || []).filter((r) => !ids.has(r.patientId)).concat(doc[k] || []);
     });
     ['chats', 'lessons'].forEach((k) => { st[k] = { ...(st[k] || {}), ...(doc[k] || {}) }; });

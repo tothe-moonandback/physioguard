@@ -2,6 +2,10 @@
 import { EXERCISES } from './exercises.js';
 import { mulberry32 } from './utils.js';
 import { phaseConfig } from './biomech.js';
+import { fToAngle } from './exercises.js';
+import { demoSnapshot } from './compare.js';
+import { demoPose, measureFrontView, measureSideView, summarise } from './bodyscan.js';
+import { packPose } from './capture.js';
 
 const DAYS = 16;
 
@@ -273,7 +277,7 @@ export function buildSeedState() {
   const lessons = { pt_omar: { 'hurt-harm': { done: true, correct: true, ts: ago(12) }, 'motion-lotion': { done: true, correct: true, ts: ago(9) }, 'desk-setup': { done: true, correct: false, ts: ago(4) } } };
   const postureChecks = [{ id: 'pc_seed_1', patientId: 'pt_omar', date: ago(3, 22), forward: 27, shoulderTilt: 3, mode: 'live' }];
 
-  return {
+  const state = {
     version: 2,
     screenings, proms, painMaps, lessons, postureChecks, gonioTrials: [], caseAttempts: [],
     seededAt: now.toISOString(),
@@ -287,4 +291,38 @@ export function buildSeedState() {
     evalChat: [],
     lastRepPrediction: null,
   };
+  return { ...state, ...demoPictures(state), practicals: [] };
+}
+
+/** Before/after snapshots and body scans for the seeded demo patients, from their own seeded best angles. */
+export function demoPictures(state) {
+  const snapshots = []; const bodyScans = [];
+  if (!state.seededAt) return { snapshots, bodyScans };
+  ['pt_omar', 'pt_salma', 'pt_youssef'].forEach((pid) => {
+    const p = (state.patients || []).find((x) => x.id === pid);
+    if (!p) return;
+    p.prescription.exercises.forEach((rx) => {
+      const list = (state.sessions || []).filter((s) => s.patientId === pid && s.exerciseId === rx.exerciseId && String(s.id).startsWith('ses_seed') && s.reps?.length);
+      if (list.length < 3) return;
+      [list[0], list[Math.floor(list.length / 2)], list[list.length - 1]].forEach((s, i) => {
+        const clean = s.reps.filter((r) => r.ok).map((r) => r.peak);
+        const angle = fToAngle(rx.exerciseId, Math.max(...(clean.length ? clean : [s.reps[0].peak])));
+        snapshots.push(demoSnapshot(`snap_seed_${pid}_${rx.exerciseId}_${i}`, pid, rx.exerciseId, angle, p.side === 'left' ? 'left' : 'right', s.date));
+      });
+    });
+  });
+  if ((state.patients || []).some((p) => p.id === 'pt_omar')) {
+    const aspect = 16 / 9;
+    const scan = (id, days, ease) => {
+      const view = (name, measure) => {
+        const img = demoPose(name, 0, aspect, ease);
+        const m = measure(img.map((q) => ({ ...q, x: q.x * aspect })));
+        return { ...summarise([m.values]), pose: packPose(img, aspect) };
+      };
+      const d = new Date(new Date(state.seededAt).getTime() - days * 86400000);
+      bodyScans.push({ id, patientId: 'pt_omar', date: d.toISOString(), front: view('front', measureFrontView), side: view('side', measureSideView), mode: 'demo', photo: false });
+    };
+    scan('bs_seed_1', 13, 1.7); scan('bs_seed_2', 2, 0.9);
+  }
+  return { snapshots, bodyScans };
 }

@@ -8,17 +8,20 @@ export const SECTIONS = {
     { id: 'checkup', label: 'Check-up', icon: 'stethoscope', title: 'Symptom check-up' },
     { id: 'painmap', label: 'Pain map', icon: 'locate-fixed', title: 'Pain map', group: 'Track' },
     { id: 'progress', label: 'Progress', icon: 'trending-up', title: 'Progress' },
+    { id: 'compare', label: 'Before, after', icon: 'columns-2', title: 'Before and after' },
+    { id: 'bodyscan', label: 'Body scan', icon: 'scan', title: 'Body scan' },
     { id: 'forms', label: 'Check-ins', icon: 'clipboard-check', title: 'Weekly check-ins' },
     { id: 'learn', label: 'Learn', icon: 'book-open', title: 'Learn', group: 'Extras' },
     { id: 'rewards', label: 'Rewards', icon: 'award', title: 'Rewards' },
-    { id: 'posture', label: 'Posture', icon: 'scan-line', title: 'Desk posture check' },
+    { id: 'posture', label: 'Desk posture', icon: 'scan-line', title: 'Desk posture check' },
   ],
   clinician: [
     { id: 'overview', label: 'Overview', icon: 'layout-dashboard', title: 'Clinic overview', group: 'Caseload' },
     { id: 'screenings', label: 'Screenings', icon: 'scan-search', title: 'Self-screening queue' },
     { id: 'analytics', label: 'Patients', icon: 'activity', title: 'Patient analytics' },
     { id: 'builder', label: 'Programs', icon: 'clipboard-pen-line', title: 'Program builder' },
-    { id: 'lab', label: 'Gonio lab', icon: 'ruler', title: 'Goniometry lab', group: 'Teaching' },
+    { id: 'practical', label: 'Student exam', icon: 'clipboard-list', title: 'Practical exam', group: 'Teaching' },
+    { id: 'lab', label: 'Gonio lab', icon: 'ruler', title: 'Goniometry lab' },
     { id: 'cases', label: 'Cases', icon: 'graduation-cap', title: 'Case trainer' },
     { id: 'eval', label: 'AI eval', icon: 'flask-conical', title: 'CS100x AI evaluation' },
   ],
@@ -53,4 +56,7 @@ export function renderRail(onPick) {
   }).join('');
   host.querySelectorAll('[data-section]').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.section)));
   refreshIcons(host);
+  // the phone bar scrolls sideways: keep the open section in view
+  const on = host.querySelector('.active');
+  if (on && host.scrollWidth > host.clientWidth) host.scrollLeft = on.offsetLeft - host.offsetLeft - (host.clientWidth - on.offsetWidth) / 2;
 }

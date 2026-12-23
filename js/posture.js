@@ -3,6 +3,7 @@
 import { store } from './store.js';
 import { SKELETON } from './biomech.js';
 import { buildBody, projectToImage } from './figure.js';
+import { paintPerson } from './person.js';
 import { loadPoseLandmarker, detect, startCamera, stopCamera } from './pose.js';
 import { escapeHtml, icon, refreshIcons, fmtDateTime, toast } from './utils.js';
 
@@ -70,7 +71,7 @@ export function renderPosture(host, patient) {
       </div>
       <div class="flex flex-col gap-4">
         <div class="card card-pad" data-result>
-          ${last ? resultHtml(last) : `<h3 class="card-title">${icon('info')} What this checks</h3><p class="text-sm mt-2 mb-0">How far your head sits in front of your shoulders, as the angle of the ear-shoulder line from vertical. When the head drifts forward, every 2.5 cm adds roughly the weight of another head on your neck muscles. It is one of the most common causes of neck and upper back pain in people who sit a lot.</p>`}
+          ${last ? resultHtml(last) : `<h3 class="card-title">${icon('info')} What this checks</h3><p class="text-sm mt-2 mb-0">How far your head sits in front of your shoulders, as the angle of the ear-shoulder line from vertical. The further forward it drifts, the harder your neck muscles work to hold it up.</p>`}
         </div>
         <div class="card card-pad">
           <h3 class="card-title mb-3">${icon('lightbulb')} Quick fixes</h3>
@@ -88,7 +89,7 @@ export function renderPosture(host, patient) {
   const canvas = host.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const ov = host.querySelector('[data-ov]');
-  const resize = () => { const r = canvas.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); canvas.width = Math.max(10, r.width * d); canvas.height = Math.max(10, r.height * d); };
+  const resize = () => { if (video.srcObject && video.videoWidth) return; const r = canvas.getBoundingClientRect(); const d = Math.min(2, devicePixelRatio || 1); canvas.width = Math.max(10, r.width * d); canvas.height = Math.max(10, r.height * d); };
   let raf = 0;
   let stopped = false;
   rig = { stop: () => { stopped = true; cancelAnimationFrame(raf); stopCamera(video); window.removeEventListener('resize', resize); } };
@@ -99,6 +100,8 @@ export function renderPosture(host, patient) {
     host.querySelector('[data-read]').hidden = false;
     host.querySelector('[data-timer]').hidden = false;
     resize();
+    // draw and measure in the video's own proportions, otherwise a wide webcam in a 4:3 stage skews the angle
+    if (mode === 'live' && video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
     const samples = [];
     const shoulder = [];
     const t0 = performance.now();
@@ -119,6 +122,7 @@ export function renderPosture(host, patient) {
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (mode === 'demo') { ctx.fillStyle = '#0F3D35'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      if (mode === 'demo' && img) paintPerson(ctx, img, canvas.width, canvas.height);
       if (img) {
         draw(ctx, img, canvas.width, canvas.height);
         const fwd = measureSide(img, canvas.width, canvas.height);

@@ -120,20 +120,23 @@ The v1 "single shared workspace" sync (`physioguard_state`) still exists in Sett
 
 **Patient side (each one has its own section):**
 - **Check-up**: chat-first symptom check in English, Egyptian Arabic or Franco. Red-flag questions first (stops and refers if anything is serious), a few targeted questions, ranked *possible* causes, then a 7-second camera range-of-motion test. If the movement is limited it starts a safe starter program right away and sends the check-up to the clinic.
-- **Today**: today's exercises with target angles, safety rules, weekly goal, daily reminder (browser notification or calendar file).
+- **Body scan**: 10 seconds facing the camera (only frames with the whole body in view count), plus an optional 6-second side view. Report on head, shoulders, pelvis, trunk, knees and neck in degrees, with the change since the last scan.
+- **Before, after**: the first and latest best position of each exercise (or scan) side by side or on top of each other, with the angles. Saves as a picture.
+- **Today**: a paper home exercise sheet, printable, with drawings made at the prescribed angle, today's exercises with target angles, safety rules, weekly goal, daily reminder (browser notification or calendar file).
 - **8 camera-coached exercises**: shoulder abduction, shoulder flexion, elbow flexion, mini-squat, standing hip abduction, seated knee extension, sit-to-stand, standing march. Each detects its own compensations.
 - **Pain map**: tap the body chart (front/back), rate 0-10 and the type of pain, see it change over time.
 - **Progress**: range-of-motion trend per exercise, form accuracy, reps, history, CSV, and a printable report for the PT or doctor.
 - **Check-ins**: weekly PSFS, PEG and GROC (free, validated outcome scales).
 - **Learn**: 8 bilingual 2-minute lessons with a quiz (hurt vs harm, pacing, ice or heat, desk/gaming setup, red flags...).
 - **Rewards**: levels, streaks, weekly goal ring, 11 badges earned from real activity.
-- **Posture**: 8-second side-view scan of forward head posture with quick fixes.
+- **Desk posture**: 8-second side-view scan of forward head posture with quick fixes.
 
 **Clinic side:**
-- **Overview**: KPIs, red-flag inbox, roster.
+- **Overview**: ward board of patients, red-flag inbox.
 - **Screenings**: queue of self check-ups with their words, safety answers, ranked causes, camera results; take the person on as a patient.
 - **Patients**: analytics per patient, check-ins, pain map, posture, lessons, printable report.
 - **Programs**: prescription builder with per-exercise thresholds and access codes.
+- **Student exam**: 6 cases. The student places a goniometer on a drawn patient or a classmate on camera, writes the reading, says what it means and picks the next step. Marked out of 10, with a 3-station timed exam, class record and CSV.
 - **Gonio lab**: goniometry practice for PT students against the AI reading, with a leaderboard.
 - **Cases**: 8 clinical-reasoning cases (2 are red-flag cases).
 - **AI eval**: the CS100x evaluation logger (confusion matrix, CSV).
@@ -174,6 +177,12 @@ js/rewards.js       levels, streaks, badges
 js/posture.js       forward-head posture scan
 js/screenings.js    clinic queue of self check-ups
 js/gonio.js         goniometry lab for PT students
+js/person.js        drawn person used for exercise pictures, demo and simulation
+js/bodyscan.js      full body scan and report
+js/capture.js       pose snapshots and optional on-device photos
+js/compare.js       before and after
+js/practical.js     student practical exam and marking
+js/sheet.js         home exercise sheet, stamp and print styles
 js/cases.js         clinical reasoning cases
 netlify/functions/gemini.mjs   server-side Gemini proxy
 ```
@@ -203,9 +212,10 @@ Before: **Settings → Reset demo data**, volume up, and open the app in two win
 | 1:10 | Camera test (or **Demo: limited movement**) | 7 seconds of real joint-angle measurement. Limited range → starter program right away + "see a PT". |
 | 1:50 | Clinic → **Screenings** | The PT sees the person's own words, answers and angles, and takes them on. |
 | 2:20 | Patient → **Today** → Start an exercise → Simulation or live camera | Rep counting, form errors, voice coach, pain gate. |
-| 3:10 | Patient → **Progress** → Report | Printable report for the doctor. |
+| 3:00 | Patient → **Body scan** → New scan (or demo person), then **Before, after** | A posture report in 10 seconds, and progress you can see. |
+| 3:20 | Patient → **Progress** → Report | Printable report for the doctor. |
 | 3:30 | New check-up: `I fell and my knee is very swollen, I can't put weight on it` | It stops, refers to emergency and alerts the clinic. Safety first. |
-| 4:00 | Clinic → **Gonio lab** and **Cases** | Teaching tools for PT students, not only patients. |
+| 4:00 | Clinic → **Student exam**, place the goniometer on one case | Teaching tools for PT students, not only patients. |
 | 4:30 | Clinic → **AI eval** | How we measured the AI's accuracy honestly. |
 
 ---
@@ -227,16 +237,19 @@ The logger starts empty on purpose. Only trials you actually ran end up in your 
 - PSFS, PEG and GROC are free to use. Scales like the Oswestry Disability Index need a licence, so they're intentionally not included.
 - Pose estimation gets worse with backlighting, baggy clothing, cropped bodies and side views. That's exactly what the evaluation logger is there to measure.
 - Red-flag keyword triage is deliberately cautious. It handles simple negations ("no numbness", "مفيش تنميل"), but it will still over-flag some phrases. That's the right tradeoff for patient safety.
-- Video is processed entirely in the browser and is never uploaded.
+- Video is processed entirely in the browser and is never uploaded. Photos for before and after are off by default; if switched on, the face is pixelated and they stay in that browser (IndexedDB). The pose points and angles are part of the patient record.
+- The body-scan bands (even, slight, show your PT) were chosen for this app and are not diagnostic cut-offs. The exam cases, model answers and normal ranges should be reviewed by a PT supervisor before they are used to grade anyone.
+- The student exam measures shoulder abduction against the midline of the trunk (textbook placement). The exercise coach uses the elbow-shoulder-hip angle, so the two can differ by about 9° on the same person.
 
 
-## Design system (v2.2, "band room")
+## Design system (v3, "patient file")
 
 The look comes from the physio gym, not a generic dashboard.
 
+- **Paper on a green desk.** Anything a PT would hand over (exercise sheet, scan report, comparison, mark sheet) is clinic paper, light in both themes. Handwriting (Kalam, Aref Ruqaa) is only for words a person wrote. The stamp shows the real review state and never claims a review that did not happen.
 - **Themes.** Dark is the default. The sun/moon button at the bottom of the sidebar (bottom bar on phones) switches to light; the choice is saved per device (`localStorage` key `pg-theme`). Both themes share the same band colours; dark tokens live in `:root`, light in `:root[data-theme="light"]` in styles.css.
 - **Colour.** Pine green (clinic scrubs and plinths) carries the structure. The only bright colours are the Thera-Band resistance colours, and each has one job: yellow `#F5C518` = do this now (primary buttons, active nav, what needs action), red = stop, pain, red flag, green = good rep or done, blue = information.
 - **Type.** Alexandria (an Egyptian-designed Latin + Arabic family) for headlines and every measurement; IBM Plex Sans Arabic for everything people read. Sentence case everywhere, no all-caps labels.
-- **Signature element.** The goniometer. It is the logo, and on the Today board it is a real protractor face (ticks every 5°, numbers every 30°) showing the patient's starting angle, best angle so far and the PT's target. The needle swings into place once on load; that is the only decorative motion in the app.
+- **Signature element.** The goniometer. It is the logo, and on Today it is a real protractor face (ticks every 5°, numbers every 30°) showing the patient's starting angle, best angle so far and the PT's target. The needle swings into place once on load; that is the only decorative motion in the app.
 - **Rewards levels** follow the Thera-Band progression (yellow, red, green, blue, black, silver, gold).
 - **Check-up record** has a body chart that lights up the area and side as soon as the chat detects them (red if a red flag fires).

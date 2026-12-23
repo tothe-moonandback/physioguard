@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "2.2.0";
+  var APP_VERSION = "3.0.0";
   var MEDIAPIPE_VERSION = "1.4.0";
   var MEDIAPIPE_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var MEDIAPIPE_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -25,7 +25,8 @@
     poseModel: "lite",
     geminiProxy: "/api/gemini",
     reminderTime: "",
-    reminderOn: false
+    reminderOn: false,
+    keepPhotos: false
   };
 
   // js/utils.js
@@ -671,13 +672,13 @@
     if (!visibleAll(img, need[side], 0.4) || !visibleAll(img, [LM.L_HIP, LM.R_HIP, LM.L_SHOULDER, LM.R_SHOULDER], 0.4)) {
       return { valid: false, reason: "Make sure your shoulders, arm and hips are in view" };
     }
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const abd = side === "left" ? abdL : abdR;
-    const elbow = angleAt(w[J.S], w[J.E], w[J.W]);
+    const elbow = angleAt(w[J2.S], w[J2.E], w[J2.W]);
     const lean = trunkLateralDeg(w);
     const checks = [
       { key: "abd_trunk_lean", active: abd > 25 && lean > p.tolerance, joints: [LM.L_SHOULDER, LM.R_SHOULDER, LM.L_HIP, LM.R_HIP] },
-      { key: "abd_bent_elbow", active: abd > 40 && elbow < 145, joints: [J.S, J.E, J.W] }
+      { key: "abd_bent_elbow", active: abd > 40 && elbow < 145, joints: [J2.S, J2.E, J2.W] }
     ];
     const warnings = [];
     if (abd > 130) warnings.push("tooHigh");
@@ -688,8 +689,8 @@
       side,
       checks,
       warnings,
-      romJoints: [J.S, J.E, J.W, J.H],
-      pivots: [J.S],
+      romJoints: [J2.S, J2.E, J2.W, J2.H],
+      pivots: [J2.S],
       metrics: { "Abduction": abd, "Elbow": elbow, "Trunk tilt": lean }
     };
   }
@@ -741,11 +742,11 @@
     const eR = angleAt(w[LM.R_SHOULDER], w[LM.R_ELBOW], w[LM.R_WRIST]);
     const side = pickSide(ctx, 180 - eL, 180 - eR, img, need);
     if (!visibleAll(img, need[side], 0.4)) return { valid: false, reason: "Make sure your shoulder, elbow and wrist are in view" };
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const elbow = side === "left" ? eL : eR;
-    const drift = angleAt(w[J.E], w[J.S], w[J.H]);
+    const drift = angleAt(w[J2.E], w[J2.S], w[J2.H]);
     const checks = [
-      { key: "curl_shoulder_drift", active: 180 - elbow > 20 && drift > p.tolerance, joints: [J.S, J.E, J.H] }
+      { key: "curl_shoulder_drift", active: 180 - elbow > 20 && drift > p.tolerance, joints: [J2.S, J2.E, J2.H] }
     ];
     return {
       valid: true,
@@ -754,8 +755,8 @@
       side,
       checks,
       warnings: [],
-      romJoints: [J.S, J.E, J.W],
-      pivots: [J.E],
+      romJoints: [J2.S, J2.E, J2.W],
+      pivots: [J2.E],
       metrics: { "Elbow": elbow, "Upper-arm drift": drift }
     };
   }
@@ -775,13 +776,13 @@
     const fR = angleAt(w[LM.R_ELBOW], w[LM.R_SHOULDER], w[LM.R_HIP]);
     const side = pickSide(ctx, fL, fR, img, need);
     if (!visibleAll(img, need[side], 0.4)) return { valid: false, reason: "Turn slightly sideways so your arm, shoulder and hip are in view" };
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const flex = side === "left" ? fL : fR;
-    const elbow = angleAt(w[J.S], w[J.E], w[J.W]);
+    const elbow = angleAt(w[J2.S], w[J2.E], w[J2.W]);
     const back = trunkBackDeg(w);
     const checks = [
       { key: "sflex_lean_back", active: flex > 40 && back > p.tolerance, joints: TRUNK },
-      { key: "sflex_bent_elbow", active: flex > 40 && elbow < 145, joints: [J.S, J.E, J.W] }
+      { key: "sflex_bent_elbow", active: flex > 40 && elbow < 145, joints: [J2.S, J2.E, J2.W] }
     ];
     return {
       valid: true,
@@ -790,16 +791,16 @@
       side,
       checks,
       warnings: [],
-      romJoints: [J.S, J.E, J.W, J.H],
-      pivots: [J.S],
+      romJoints: [J2.S, J2.E, J2.W, J2.H],
+      pivots: [J2.S],
       metrics: { "Flexion": flex, "Elbow": elbow, "Lean back": Math.max(0, back) }
     };
   }
-  function frontalHipAbd(w, J) {
+  function frontalHipAbd(w, J2) {
     const sm = mid(w[LM.L_SHOULDER], w[LM.R_SHOULDER]);
     const hm = mid(w[LM.L_HIP], w[LM.R_HIP]);
     const down = sub(hm, sm);
-    const thigh = sub(w[J.K], w[J.H]);
+    const thigh = sub(w[J2.K], w[J2.H]);
     return angleBetween({ x: down.x, y: down.y, z: 0 }, { x: thigh.x, y: thigh.y, z: 0 });
   }
   function measureHipAbduction(w, img, p, ctx = {}) {
@@ -813,13 +814,13 @@
     if (!visibleAll(img, need[side], 0.4) || !visibleAll(img, TRUNK, 0.4)) {
       return { valid: false, reason: "Face the camera and step back so your whole body is in view" };
     }
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const abd = side === "left" ? aL : aR;
-    const knee = angleAt(w[J.H], w[J.K], w[J.A]);
+    const knee = angleAt(w[J2.H], w[J2.K], w[J2.A]);
     const lean = trunkLateralDeg(w);
     const checks = [
       { key: "habd_trunk_lean", active: abd > 8 && lean > p.tolerance, joints: TRUNK },
-      { key: "habd_knee_bent", active: abd > 8 && knee < 150, joints: [J.H, J.K, J.A] }
+      { key: "habd_knee_bent", active: abd > 8 && knee < 150, joints: [J2.H, J2.K, J2.A] }
     ];
     return {
       valid: true,
@@ -828,8 +829,8 @@
       side,
       checks,
       warnings: [],
-      romJoints: [J.H, J.K, J.A],
-      pivots: [J.H],
+      romJoints: [J2.H, J2.K, J2.A],
+      pivots: [J2.H],
       metrics: { "Hip abduction": abd, "Knee": knee, "Trunk tilt": lean }
     };
   }
@@ -842,7 +843,7 @@
     const kR = angleAt(w[LM.R_HIP], w[LM.R_KNEE], w[LM.R_ANKLE]);
     const side = pickSide(ctx, kL, kR, img, need);
     if (!visibleAll(img, need[side], 0.4)) return { valid: false, reason: "Sit side-on so your hip, knee and ankle are in view" };
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const knee = side === "left" ? kL : kR;
     const back = trunkBackDeg(w);
     const checks = [
@@ -855,8 +856,8 @@
       side,
       checks,
       warnings: [],
-      romJoints: [J.H, J.K, J.A],
-      pivots: [J.K],
+      romJoints: [J2.H, J2.K, J2.A],
+      pivots: [J2.K],
       metrics: { "Knee": knee, "Lean back": Math.max(0, back) }
     };
   }
@@ -907,7 +908,7 @@
     const fR = 180 - angleAt(w[LM.R_SHOULDER], w[LM.R_HIP], w[LM.R_KNEE]);
     const side = pickSide(ctx, fL, fR, img, need);
     if (!visibleAll(img, need[side], 0.4)) return { valid: false, reason: "Turn slightly sideways so your hip and knee are in view" };
-    const J = SIDE[side];
+    const J2 = SIDE[side];
     const flex = side === "left" ? fL : fR;
     const back = trunkBackDeg(w);
     const checks = [
@@ -920,8 +921,8 @@
       side,
       checks,
       warnings: [],
-      romJoints: [J.S, J.H, J.K],
-      pivots: [J.H],
+      romJoints: [J2.S, J2.H, J2.K],
+      pivots: [J2.H],
       metrics: { "Hip flexion": flex, "Lean back": Math.max(0, back) }
     };
   }
@@ -974,6 +975,1329 @@
     [18, 20]
   ];
   var BODY_JOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+
+  // js/figure.js
+  var rad = (d) => d * Math.PI / 180;
+  var v = (x, y, z) => ({ x, y, z });
+  var add = (a, b) => v(a.x + b.x, a.y + b.y, a.z + b.z);
+  var scale = (a, s) => v(a.x * s, a.y * s, a.z * s);
+  var dot2 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  var norm = (a) => {
+    const l = Math.sqrt(dot2(a, a)) || 1;
+    return scale(a, 1 / l);
+  };
+  var comb = (a, ca, b, cb) => add(scale(a, ca), scale(b, cb));
+  var DIM = { shoulderHalf: 0.18, hipHalf: 0.1, torso: 0.5, upperArm: 0.3, forearm: 0.27, thigh: 0.43, shin: 0.42, ankleHalf: 0.12 };
+  function buildBody(opts2 = {}) {
+    const o = {
+      kneeL: 178,
+      kneeR: 178,
+      valgus: 0,
+      trunkForward: 0,
+      trunkLateral: 0,
+      armL: { abd: 8, flex: 0, elbow: 172 },
+      armR: { abd: 8, flex: 0, elbow: 172 },
+      ...opts2
+    };
+    const P = new Array(33);
+    const legs2 = {};
+    [["L", 1, o.kneeL], ["R", -1, o.kneeR]].forEach(([s, sg, knee]) => {
+      const phi = 180 - knee;
+      const share = o.thighShare ?? 0.55;
+      const phs = rad(phi * (1 - share));
+      const pht = rad(phi * share);
+      const ankle = v(sg * DIM.ankleHalf, 0.86, 0);
+      let kneeP = add(ankle, scale(v(0, -Math.cos(phs), -Math.sin(phs)), DIM.shin));
+      kneeP = v(kneeP.x - sg * o.valgus * 0.075, kneeP.y, kneeP.z);
+      let hip = add(kneeP, scale(v(0, -Math.cos(pht), Math.sin(pht)), DIM.thigh));
+      hip = v(sg * DIM.hipHalf, hip.y, hip.z);
+      legs2[s] = { ankle, knee: kneeP, hip };
+    });
+    const topDown = [["L", 1, o.legL], ["R", -1, o.legR]].filter(([, , l]) => l);
+    if (topDown.length) {
+      const ref = topDown.length === 2 ? v(0, 0, 0) : o.legL ? legs2.R.hip : legs2.L.hip;
+      topDown.forEach(([s, sg, l]) => {
+        const hip = v(sg * DIM.hipHalf, ref.y, ref.z);
+        const abd = rad(l.abd || 0);
+        const flex = rad(l.flex || 0);
+        let d = comb(v(0, 1, 0), Math.cos(abd), v(sg, 0, 0), Math.sin(abd));
+        d = norm(comb(d, Math.cos(flex), v(0, 0, -1), Math.sin(flex)));
+        const kneeP = add(hip, scale(d, DIM.thigh));
+        let bend = v(0, -d.z, d.y);
+        if (dot2(bend, bend) < 1e-6) bend = v(0, 0, 1);
+        bend = norm(bend);
+        const beta = rad(180 - (l.knee ?? 178));
+        const sdir = norm(comb(d, Math.cos(beta), bend, Math.sin(beta)));
+        legs2[s] = { hip, knee: kneeP, ankle: add(kneeP, scale(sdir, DIM.shin)) };
+      });
+    }
+    const hipC = scale(add(legs2.L.hip, legs2.R.hip), 0.5);
+    const lam = rad(o.trunkForward);
+    const mu = rad(o.trunkLateral);
+    const up = norm(v(Math.sin(mu), -Math.cos(mu) * Math.cos(lam), -Math.cos(mu) * Math.sin(lam)));
+    const right = norm(v(Math.cos(mu), Math.sin(mu), 0));
+    const fwd = norm(v(0, Math.sin(lam), -Math.cos(lam)));
+    const down = scale(up, -1);
+    const shC = add(hipC, scale(up, DIM.torso));
+    const sh = { L: add(shC, scale(right, DIM.shoulderHalf)), R: add(shC, scale(right, -DIM.shoulderHalf)) };
+    const arms2 = {};
+    [["L", 1, o.armL], ["R", -1, o.armR]].forEach(([s, sg, a]) => {
+      const abd = rad(a.abd || 0);
+      const flex = rad(a.flex || 0);
+      const outward = scale(right, sg);
+      let dir = comb(down, Math.cos(abd), outward, Math.sin(abd));
+      dir = norm(comb(dir, Math.cos(flex), fwd, Math.sin(flex)));
+      const elbow = add(sh[s], scale(dir, DIM.upperArm));
+      const beta = rad(180 - (a.elbow ?? 172));
+      let bend = comb(fwd, 1, dir, -dot2(fwd, dir));
+      if (dot2(bend, bend) < 1e-6) bend = up;
+      bend = norm(bend);
+      const fdir = norm(comb(dir, Math.cos(beta), bend, Math.sin(beta)));
+      const wrist = add(elbow, scale(fdir, DIM.forearm));
+      arms2[s] = { elbow, wrist, fdir };
+    });
+    const head = add(shC, scale(up, 0.2));
+    P[0] = add(head, v(0, 0, -0.09));
+    P[1] = add(P[0], v(0.025, -0.03, 0.01));
+    P[2] = add(P[0], v(0.035, -0.03, 0.01));
+    P[3] = add(P[0], v(0.045, -0.03, 0.015));
+    P[4] = add(P[0], v(-0.025, -0.03, 0.01));
+    P[5] = add(P[0], v(-0.035, -0.03, 0.01));
+    P[6] = add(P[0], v(-0.045, -0.03, 0.015));
+    P[7] = add(head, v(0.075, -0.01, 0));
+    P[8] = add(head, v(-0.075, -0.01, 0));
+    P[9] = add(P[0], v(0.02, 0.035, 0));
+    P[10] = add(P[0], v(-0.02, 0.035, 0));
+    P[11] = sh.L;
+    P[12] = sh.R;
+    P[13] = arms2.L.elbow;
+    P[14] = arms2.R.elbow;
+    P[15] = arms2.L.wrist;
+    P[16] = arms2.R.wrist;
+    const hand = (w, f, side) => [add(w, add(scale(f, 0.06), v(side * 0.02, 0, 0))), add(w, add(scale(f, 0.07), v(-side * 0.01, 0, -0.01))), add(w, add(scale(f, 0.04), v(-side * 0.025, 0, -0.02)))];
+    const hl = hand(arms2.L.wrist, arms2.L.fdir, 1);
+    const hr = hand(arms2.R.wrist, arms2.R.fdir, -1);
+    P[17] = hl[0];
+    P[18] = hr[0];
+    P[19] = hl[1];
+    P[20] = hr[1];
+    P[21] = hl[2];
+    P[22] = hr[2];
+    P[23] = legs2.L.hip;
+    P[24] = legs2.R.hip;
+    P[25] = legs2.L.knee;
+    P[26] = legs2.R.knee;
+    P[27] = legs2.L.ankle;
+    P[28] = legs2.R.ankle;
+    P[29] = add(legs2.L.ankle, v(0, 0.04, 0.05));
+    P[30] = add(legs2.R.ankle, v(0, 0.04, 0.05));
+    P[31] = add(legs2.L.ankle, v(0.01, 0.05, -0.13));
+    P[32] = add(legs2.R.ankle, v(-0.01, 0.05, -0.13));
+    return P.map((p) => ({ x: p.x - hipC.x, y: p.y - hipC.y, z: p.z - hipC.z, visibility: 0.99 }));
+  }
+  function projectToImage(world, { yawDeg = 0, aspect = 4 / 3, zoom = 0.48, offsetY = 0.04 } = {}) {
+    const y = rad(yawDeg);
+    const c = Math.cos(y);
+    const s = Math.sin(y);
+    return world.map((p) => {
+      const xr = p.x * c + p.z * s;
+      const zr = -p.x * s + p.z * c;
+      return { x: 0.5 + xr * zoom / aspect, y: 0.5 + offsetY + p.y * zoom, z: zr, visibility: p.visibility };
+    });
+  }
+  function exercisePose(exerciseId, t, { side = "right", distort = {}, peakScale = 1 } = {}) {
+    const k = Math.max(0, Math.min(1, t)) * peakScale;
+    const moving = side === "left" ? "armL" : "armR";
+    const other = side === "left" ? "armR" : "armL";
+    if (exerciseId === "shoulder_abduction") {
+      const abd = 6 + 86 * k;
+      return buildBody({
+        [moving]: { abd, flex: 4, elbow: distort.abd_bent_elbow ? 118 : 174 },
+        [other]: { abd: 7, flex: 0, elbow: 172 },
+        trunkLateral: distort.abd_trunk_lean ? (side === "left" ? -1 : 1) * 20 * Math.min(1, k * 1.4) : 1.5 * k
+      });
+    }
+    if (exerciseId === "mini_squat") {
+      const knee = 178 - 58 * k;
+      const lean = distort.squat_forward_lean ? 12 + 46 * k : 6 + 17 * k;
+      const valgus = distort.squat_valgus ? Math.min(1, k * 1.3) : 0;
+      return buildBody({
+        kneeL: knee,
+        kneeR: distort.squat_valgus ? knee + 4 * k : knee,
+        valgus,
+        trunkForward: lean,
+        armL: { abd: 12, flex: 25 + 55 * k, elbow: 170 },
+        armR: { abd: 12, flex: 25 + 55 * k, elbow: 170 }
+      });
+    }
+    if (exerciseId === "elbow_flexion") {
+      const elbow = 168 - 126 * k;
+      const drift = distort.curl_shoulder_drift ? 6 + 42 * k : 4;
+      return buildBody({
+        [moving]: { abd: 6, flex: drift, elbow },
+        [other]: { abd: 7, flex: 0, elbow: 170 }
+      });
+    }
+    if (exerciseId === "shoulder_flexion") {
+      return buildBody({
+        [moving]: { abd: 4, flex: 6 + 104 * k, elbow: distort.sflex_bent_elbow ? 118 : 174 },
+        [other]: { abd: 7, flex: 0, elbow: 172 },
+        trunkForward: distort.sflex_lean_back ? -24 * k : 0
+      });
+    }
+    const legKey = side === "left" ? "legL" : "legR";
+    if (exerciseId === "hip_abduction") {
+      return buildBody({
+        [legKey]: { abd: 2 + 40 * k, flex: 0, knee: distort.habd_knee_bent ? 132 : 177 },
+        trunkLateral: distort.habd_trunk_lean ? (side === "left" ? -1 : 1) * 20 * k : 0,
+        armL: { abd: 14, flex: 0, elbow: 165 },
+        armR: { abd: 14, flex: 0, elbow: 165 }
+      });
+    }
+    if (exerciseId === "knee_extension") {
+      const otherLeg = side === "left" ? "legR" : "legL";
+      return buildBody({
+        [legKey]: { abd: 3, flex: 90, knee: Math.min(178, 90 + 82 * k) },
+        [otherLeg]: { abd: 3, flex: 90, knee: 90 },
+        trunkForward: distort.kext_lean_back ? -30 * k : 2,
+        armL: { abd: 10, flex: 20, elbow: 120 },
+        armR: { abd: 10, flex: 20, elbow: 120 }
+      });
+    }
+    if (exerciseId === "sit_to_stand") {
+      const knee = Math.min(178, 90 + 88 * k);
+      const leanMax = distort.sts_trunk_flexion ? 72 : 40;
+      const valgus = distort.sts_valgus ? Math.sin(Math.PI * Math.min(1, k)) : 0;
+      return buildBody({
+        kneeL: knee,
+        kneeR: knee,
+        valgus,
+        thighShare: 1 - 0.45 * k,
+        trunkForward: 8 + (leanMax - 8) * Math.sin(Math.PI * Math.min(1, k)),
+        armL: { abd: 10, flex: 15 + 30 * Math.sin(Math.PI * k), elbow: 160 },
+        armR: { abd: 10, flex: 15 + 30 * Math.sin(Math.PI * k), elbow: 160 }
+      });
+    }
+    return buildBody({
+      [legKey]: { abd: 2, flex: 5 + 80 * k, knee: 178 - 88 * k },
+      trunkForward: distort.march_lean_back ? -22 * k : 0,
+      armL: { abd: 10, flex: 0, elbow: 165 },
+      armR: { abd: 10, flex: 0, elbow: 165 }
+    });
+  }
+  var VIEW_YAW = { shoulder_abduction: 0, mini_squat: -38, elbow_flexion: -32, shoulder_flexion: -62, hip_abduction: 0, knee_extension: -64, sit_to_stand: -55, hip_flexion_march: -45 };
+
+  // js/person.js
+  var OUTFIT = { skin: "#C98F68", skinFar: "#B27B57", hair: "#2A211C", top: "#2B6A5C", topFar: "#215448", pants: "#3A4744", pantsFar: "#2D3836", shoe: "#F2F4EF", line: "#12261F" };
+  var INK_OUTFIT = { skin: "#F7F9F3", skinFar: "#E3E9DF", hair: "#12261F", top: "#2B6A5C", topFar: "#24594D", pants: "#A9C4BA", pantsFar: "#93B1A6", shoe: "#12261F", line: "#12261F" };
+  var mid2 = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: ((a.z || 0) + (b.z || 0)) / 2 });
+  var lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: (a.z || 0) + ((b.z || 0) - (a.z || 0)) * t });
+  var dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function hull(circles) {
+    const pts = [];
+    circles.forEach((c) => {
+      for (let i = 0; i < 20; i += 1) {
+        const a = i / 20 * Math.PI * 2;
+        pts.push([c.x + c.r * Math.cos(a), c.y + c.r * Math.sin(a)]);
+      }
+    });
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => {
+      const h = [];
+      list.forEach((p) => {
+        while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+        h.push(p);
+      });
+      h.pop();
+      return h;
+    };
+    const out = [...half(pts), ...half(pts.slice().reverse())];
+    return `M${out.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}Z`;
+  }
+  var limb = (a, ra, b, rb) => hull([{ ...a, r: ra }, { ...b, r: rb }]);
+  function personShapes(pts, outfit = OUTFIT) {
+    const sh = mid2(pts[11], pts[12]);
+    const hip = mid2(pts[23], pts[24]);
+    const u = Math.max(dist(sh, hip) / 0.5, dist(pts[23], pts[25]) / 0.43, dist(pts[24], pts[26]) / 0.43, dist(pts[25], pts[27]) / 0.42, dist(pts[26], pts[28]) / 0.42, dist(pts[11], pts[13]) / 0.31, dist(pts[12], pts[14]) / 0.31) || 1;
+    const seen = (...ids) => ids.every((i) => (pts[i].visibility ?? 1) >= 0.3);
+    const shapes = [];
+    const add2 = (z, part, d, fill) => shapes.push({ z, part, d, fill });
+    const sideOn = Math.abs(pts[11].x - pts[12].x) < 0.16 * u;
+    const zMid = (sh.z + hip.z) / 2;
+    const arm = (s, e, w, h1) => {
+      if (!seen(s, e)) return;
+      const S2 = pts[s];
+      const E = pts[e];
+      const W3 = pts[w];
+      const far = sideOn && S2.z > zMid + 0.02;
+      const z = far ? 9 : -5;
+      const sk = far ? outfit.skinFar : outfit.skin;
+      if (seen(w)) {
+        add2(z, "arm", limb(E, 0.038 * u, W3, 0.026 * u), sk);
+        const H3 = seen(h1) ? lerp(W3, pts[h1], Math.min(1.1, 0.085 * u / (dist(W3, pts[h1]) || 1))) : W3;
+        add2(z, "hand", limb(W3, 0.028 * u, H3, 0.032 * u), sk);
+      }
+      add2(z, "arm", limb(S2, 0.05 * u, E, 0.039 * u), sk);
+      add2(z - 0.1, "sleeve", limb(S2, 0.062 * u, lerp(S2, E, 0.55), 0.056 * u), far ? outfit.topFar : outfit.top);
+    };
+    const leg = (h, k, a, heel, toe) => {
+      if (!seen(h, k)) return;
+      const H3 = pts[h];
+      const K = pts[k];
+      const A = pts[a];
+      const far = sideOn && H3.z > zMid + 0.02;
+      const z = far ? 7 : 1;
+      const c2 = far ? outfit.pantsFar : outfit.pants;
+      if (seen(a)) {
+        const he = seen(heel) ? pts[heel] : A;
+        const to = seen(toe) ? pts[toe] : A;
+        add2(z + 0.2, "shoe", hull([{ ...A, r: 0.034 * u }, { ...he, r: 0.03 * u }, { ...to, r: 0.024 * u }]), outfit.shoe);
+        add2(z + 0.1, "leg", limb(K, 0.056 * u, lerp(K, A, 0.94), 0.041 * u), c2);
+      }
+      add2(z, "leg", limb(H3, 0.086 * u, K, 0.058 * u), c2);
+    };
+    arm(11, 13, 15, 19);
+    arm(12, 14, 16, 20);
+    leg(23, 25, 27, 29, 31);
+    leg(24, 26, 28, 30, 32);
+    add2(0.5, "leg", hull([{ ...pts[23], r: 0.085 * u }, { ...pts[24], r: 0.085 * u }]), outfit.pants);
+    const chest = lerp(sh, hip, 0.28);
+    add2(0, "top", hull([{ ...pts[11], r: 0.055 * u }, { ...pts[12], r: 0.055 * u }, { ...chest, r: 0.12 * u }, { ...lerp(pts[23], sh, 0.1), r: 0.076 * u }, { ...lerp(pts[24], sh, 0.1), r: 0.076 * u }]), outfit.top);
+    const ears = mid2(pts[7], pts[8]);
+    const nose = pts[0];
+    const up = { x: (sh.x - hip.x) / (dist(sh, hip) || 1), y: (sh.y - hip.y) / (dist(sh, hip) || 1) };
+    const c = { x: ears.x + up.x * 0.03 * u, y: ears.y + up.y * 0.03 * u, z: ears.z };
+    const face = { x: nose.x - ears.x, y: nose.y - ears.y };
+    add2(-1, "neck", limb({ x: sh.x + up.x * 0.02 * u, y: sh.y + up.y * 0.02 * u }, 0.05 * u, c, 0.045 * u), outfit.skinFar);
+    const side = Math.hypot(face.x, face.y) > 0.05 * u && sideOn;
+    const dir = Math.sign(face.x) || 1;
+    if (side) {
+      add2(-2, "hair", hull([{ x: c.x - dir * 0.012 * u, y: c.y - 0.022 * u, r: 0.1 * u }]), outfit.hair);
+      add2(-3, "head", hull([{ x: c.x + dir * 0.028 * u, y: c.y + 0.012 * u, r: 0.076 * u }, { x: c.x + dir * 0.05 * u, y: c.y + 0.062 * u, r: 0.04 * u }]), outfit.skin);
+      add2(-3.1, "head", hull([{ x: c.x + dir * 0.098 * u, y: c.y + 0.03 * u, r: 0.014 * u }, { x: c.x + dir * 0.09 * u, y: c.y + 8e-3 * u, r: 0.012 * u }]), outfit.skin);
+      add2(-3.2, "ear", hull([{ x: ears.x - dir * 4e-3 * u, y: ears.y + 0.01 * u, r: 0.018 * u }]), outfit.skinFar);
+    } else {
+      const tilt = Math.atan2(pts[7].y - pts[8].y, pts[7].x - pts[8].x || 1);
+      const t = Math.abs(tilt) < 0.7 ? tilt : 0;
+      const rot = (dx, dy, r) => ({ x: c.x + (dx * Math.cos(t) - dy * Math.sin(t)) * u, y: c.y + (dx * Math.sin(t) + dy * Math.cos(t)) * u, r: r * u });
+      add2(-2, "hair", hull([rot(-0.01, -0.035, 0.09), rot(0.01, -0.035, 0.09)]), outfit.hair);
+      add2(-3, "head", hull([rot(-0.022, 5e-3, 0.066), rot(0.022, 5e-3, 0.066), rot(0, 0.062, 0.044)]), outfit.skin);
+    }
+    return shapes.sort((a, b) => b.z - a.z);
+  }
+  function paintPerson(ctx, img, W3, H3, { outfit = OUTFIT, alpha = 1, mirror = false } = {}) {
+    const pts = img.map((p) => ({ ...p, x: (mirror ? 1 - p.x : p.x) * W3, y: p.y * H3 }));
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = "round";
+    personShapes(pts, outfit).forEach((s) => {
+      const path = new Path2D(s.d);
+      ctx.fillStyle = s.fill;
+      ctx.fill(path);
+      ctx.strokeStyle = "rgba(8,24,20,.55)";
+      ctx.lineWidth = Math.max(1, H3 / 420);
+      ctx.stroke(path);
+    });
+    ctx.restore();
+  }
+  function personSvg(pts, { outfit = OUTFIT, opacity = 1, stroke = 1.2, ghost = false } = {}) {
+    return `<g ${opacity < 1 ? `opacity="${opacity}"` : ""} stroke-linejoin="round">${personShapes(pts, outfit).map((s) => ghost ? `<path d="${s.d}" fill="#C9D8D0" stroke="#C9D8D0" stroke-width="1"/>` : `<path d="${s.d}" fill="${s.fill}" stroke="${outfit.line}" stroke-width="${stroke}"/>`).join("")}</g>`;
+  }
+  function fitPoses(poses, w, h, pad = 14) {
+    const all = poses.flat().filter((p) => (p.visibility ?? 1) >= 0.3);
+    const xs = all.map((p) => p.x);
+    const ys = all.map((p) => p.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+    const span = Math.max(...ys) - Math.min(...ys);
+    const minY = Math.min(...ys) - span * 0.06;
+    const m = Math.max(maxX - minX, 0.01);
+    const n = Math.max(maxY - minY, 0.01);
+    const k = Math.min((w - pad * 2) / (m * 1.12), (h - pad * 2) / n);
+    const ox = (w - (maxX + minX) * k) / 2;
+    const oy = h - pad - maxY * k;
+    return { k, ox, oy, sets: poses.map((s) => s.map((p) => ({ ...p, x: p.x * k + ox, y: p.y * k + oy }))) };
+  }
+  var cache = /* @__PURE__ */ new Map();
+  function scaleForAngle(exerciseId, angle, side = "right") {
+    const key = `${exerciseId}|${Math.round(angle)}|${side}`;
+    if (cache.has(key)) return cache.get(key);
+    const params = { ...EXERCISES[exerciseId].defaults };
+    let best = 1;
+    let err = Infinity;
+    for (let s = 0; s <= 2.3; s += 0.02) {
+      const w = exercisePose(exerciseId, 1, { side, peakScale: s });
+      const m = measure(exerciseId, w, w, params, { preferredSide: side });
+      if (m.valid && Math.abs(m.angle - angle) < err) {
+        err = Math.abs(m.angle - angle);
+        best = s;
+      }
+    }
+    cache.set(key, best);
+    return best;
+  }
+  var MOVER = { shoulder_abduction: [16, 15], shoulder_flexion: [16, 15], elbow_flexion: [16, 15], mini_squat: [12, 11], sit_to_stand: [12, 11], hip_abduction: [28, 27], knee_extension: [28, 27], hip_flexion_march: [26, 25] };
+  var SHEET_YAW = { ...VIEW_YAW, elbow_flexion: -70, mini_squat: -70, shoulder_flexion: -80, knee_extension: -82, sit_to_stand: -80, hip_flexion_march: -75 };
+  function chairSvg(world, yaw, tf) {
+    const hipY = (world[23].y + world[24].y) / 2 + 0.1;
+    const floor = Math.max(world[29].y, world[30].y) + 0.03;
+    const c = [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]].map(([x, z]) => ({ x, z: z + 0.04 }));
+    const P = (x, y, z) => {
+      const [p] = projectToImage([{ x, y, z, visibility: 1 }], { yawDeg: yaw, aspect: 1, zoom: 1, offsetY: 0 });
+      return `${(p.x * tf.k + tf.ox).toFixed(1)} ${(p.y * tf.k + tf.oy).toFixed(1)}`;
+    };
+    const legs2 = c.map((q) => `M${P(q.x, hipY, q.z)}L${P(q.x, floor, q.z)}`).join("");
+    const back = `M${P(c[2].x, hipY, c[2].z)}L${P(c[2].x, hipY - 0.42, c[2].z + 0.05)}L${P(c[3].x, hipY - 0.42, c[3].z + 0.05)}L${P(c[3].x, hipY, c[3].z)}`;
+    return `<path d="${legs2}${back}" fill="none" stroke="#7F948B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M${c.map((q) => P(q.x, hipY, q.z)).join("L")}Z" fill="#B9C9C1" stroke="#7F948B" stroke-width="2.5" stroke-linejoin="round"/>`;
+  }
+  function exerciseDrawing(exerciseId, { angle, side = "right", w = 210, h = 190, label = "" } = {}) {
+    const s = side === "left" ? "left" : "right";
+    const yaw = SHEET_YAW[exerciseId] * (s === "left" ? -1 : 1);
+    const k = scaleForAngle(exerciseId, angle ?? EXERCISES[exerciseId].defaults.targetAngle, s);
+    const at = (t) => projectToImage(exercisePose(exerciseId, t, { side: s, peakScale: k }), { yawDeg: yaw, aspect: 1, zoom: 1, offsetY: 0 });
+    const steps = [0, 0.2, 0.4, 0.6, 0.8, 1].map(at);
+    const seated = exerciseId === "knee_extension";
+    const floorOf = (p) => seated ? 0 : Math.max(p[29].y, p[30].y, p[31].y, p[32].y);
+    const planted = exerciseId === "mini_squat" || exerciseId === "sit_to_stand";
+    const footX = (p) => planted ? (p[27].x + p[28].x) / 2 : 0;
+    const f0 = floorOf(steps[0]);
+    const x0 = footX(steps[0]);
+    steps.forEach((p) => {
+      const dy = f0 - floorOf(p);
+      const dx = x0 - footX(p);
+      p.forEach((q) => {
+        q.y += dy;
+        q.x += dx;
+      });
+    });
+    const tf = fitPoses(steps, w, h, 12);
+    const start = tf.sets[0];
+    const end = tf.sets[5];
+    const idx = MOVER[exerciseId][s === "left" ? 1 : 0];
+    const path = tf.sets.map((p) => p[idx]);
+    const a = path[4];
+    const b = path[5];
+    const len2 = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const ux = (b.x - a.x) / len2;
+    const uy = (b.y - a.y) / len2;
+    const chair = seated || exerciseId === "sit_to_stand" ? chairSvg(exercisePose(exerciseId, 0, { side: s }), yaw, { ...tf }) : "";
+    const head = `M${(b.x - ux * 9 - uy * 6).toFixed(1)} ${(b.y - uy * 9 + ux * 6).toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}L${(b.x - ux * 9 + uy * 6).toFixed(1)} ${(b.y - uy * 9 - ux * 6).toFixed(1)}`;
+    return `<svg viewBox="0 0 ${w} ${h}" class="ex-draw" role="img" aria-label="${label || `${EXERCISES[exerciseId].name}: start and finish position`}">
+    <path d="M8 ${h - 9}H${w - 8}" stroke="#AFC2B8" stroke-width="1.5"/>
+    ${chair}${personSvg(start, { ghost: true })}${personSvg(end, { outfit: INK_OUTFIT })}
+    <path d="M${path.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}" fill="none" stroke="#D93B30" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/><path d="${head}" fill="none" stroke="#D93B30" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+  }
+
+  // js/capture.js
+  var DB = "physioguard-photos";
+  var STORE = "photos";
+  var dbp = null;
+  function open() {
+    if (!("indexedDB" in window)) return Promise.reject(new Error("No photo storage in this browser"));
+    if (!dbp) {
+      dbp = new Promise((resolve, reject) => {
+        const r = indexedDB.open(DB, 1);
+        r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => {
+          dbp = null;
+          reject(r.error);
+        };
+      });
+    }
+    return dbp;
+  }
+  async function run(mode2, fn) {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, mode2);
+      const req = fn(tx.objectStore(STORE));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+  var savePhoto = (id, dataUrl) => run("readwrite", (s) => s.put(dataUrl, id));
+  var loadPhoto = (id) => run("readonly", (s) => s.get(id)).catch(() => null);
+  var deletePhoto = (id) => run("readwrite", (s) => s.delete(id)).catch(() => {
+  });
+  function packPose(img, aspect) {
+    const r = (v2) => Math.round((v2 || 0) * 1e3) / 1e3;
+    return { a: r(aspect), p: img.map((q) => [r(q.x), r(q.y), r(q.z), Math.round((q.visibility ?? 1) * 100) / 100]) };
+  }
+  function unpackPose(pose) {
+    return pose.p.map(([x, y, z, v2]) => ({ x: x * pose.a, y, z, visibility: v2 }));
+  }
+  function grabPhoto(video, img) {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const W3 = Math.min(720, vw);
+    const H3 = Math.round(W3 * vh / vw);
+    const c = document.createElement("canvas");
+    c.width = W3;
+    c.height = H3;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(video, 0, 0, W3, H3);
+    const face = img.slice(0, 11).map((p) => ({ x: p.x * W3, y: p.y * H3 }));
+    const cx = face.reduce((a, p) => a + p.x, 0) / face.length;
+    const cy = face.reduce((a, p) => a + p.y, 0) / face.length;
+    const torso = Math.hypot(((img[11].x + img[12].x) / 2 - (img[23].x + img[24].x) / 2) * W3, ((img[11].y + img[12].y) / 2 - (img[23].y + img[24].y) / 2) * H3);
+    const spread2 = Math.max(...face.map((p) => Math.hypot(p.x - cx, p.y - cy)));
+    const rad2 = Math.max(spread2 * 1.7, torso * 0.24, 14);
+    const x0 = Math.max(0, Math.floor(cx - rad2));
+    const y0 = Math.max(0, Math.floor(cy - rad2 * 1.15));
+    const w = Math.min(W3, Math.ceil(cx + rad2)) - x0;
+    const h = Math.min(H3, Math.ceil(cy + rad2 * 1.15)) - y0;
+    if (w > 2 && h > 2) {
+      const tiny = document.createElement("canvas");
+      tiny.width = 7;
+      tiny.height = 8;
+      tiny.getContext("2d").drawImage(c, x0, y0, w, h, 0, 0, 7, 8);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(tiny, 0, 0, 7, 8, x0, y0, w, h);
+      ctx.imageSmoothingEnabled = true;
+    }
+    return c.toDataURL("image/jpeg", 0.82);
+  }
+
+  // js/pose.js
+  var visionModule = null;
+  var landmarker = null;
+  var loadingPromise = null;
+  var loadedModel = null;
+  function poseStatus() {
+    return { loaded: !!landmarker, loading: !!loadingPromise && !landmarker, model: loadedModel };
+  }
+  async function loadPoseLandmarker(onProgress = () => {
+  }) {
+    const wanted = store.settings.poseModel === "full" ? "full" : "lite";
+    if (landmarker && loadedModel === wanted) return landmarker;
+    if (loadingPromise) return loadingPromise;
+    loadingPromise = (async () => {
+      try {
+        onProgress("runtime", "Downloading MediaPipe vision runtime\u2026");
+        if (!visionModule) visionModule = await import(
+          /* webpackIgnore: true */
+          MEDIAPIPE_BUNDLE
+        );
+        const { FilesetResolver, PoseLandmarker } = visionModule;
+        onProgress("wasm", "Initialising WebAssembly engine\u2026");
+        const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
+        const modelAssetPath = wanted === "full" ? POSE_MODEL_FULL_URL : POSE_MODEL_URL;
+        const opts2 = (delegate) => ({
+          baseOptions: { modelAssetPath, delegate },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5,
+          outputSegmentationMasks: false
+        });
+        if (landmarker) {
+          try {
+            landmarker.close();
+          } catch {
+          }
+          landmarker = null;
+        }
+        onProgress("model", `Loading 33-landmark pose model (${wanted}, GPU)\u2026`);
+        try {
+          landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("GPU"));
+        } catch (gpuErr) {
+          console.warn("GPU delegate failed, falling back to CPU", gpuErr);
+          onProgress("model", "GPU unavailable, loading CPU model\u2026");
+          landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("CPU"));
+        }
+        loadedModel = wanted;
+        onProgress("ready", "Pose model ready");
+        return landmarker;
+      } catch (err) {
+        landmarker = null;
+        throw new Error(`Could not load the MediaPipe pose model. Check your internet connection (CDN + Google storage). Details: ${err.message || err}`);
+      } finally {
+        loadingPromise = null;
+      }
+    })();
+    return loadingPromise;
+  }
+  function detect(video, ts) {
+    if (!landmarker) return null;
+    return landmarker.detectForVideo(video, ts);
+  }
+  async function startCamera(video) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("This browser does not support camera access. Use Chrome, Edge or Safari on localhost or HTTPS.");
+    }
+    if (!window.isSecureContext) {
+      throw new Error("Camera needs a secure origin. Open the app via http://localhost (not a file:// path or LAN IP).");
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user", frameRate: { ideal: 30 } },
+        audio: false
+      });
+    } catch (err) {
+      const name = err && err.name;
+      if (name === "NotAllowedError" || name === "SecurityError") throw new Error("Camera permission was denied. Allow camera access in the address bar, or use Simulation Mode below.");
+      if (name === "NotFoundError" || name === "OverconstrainedError") throw new Error("No webcam was found on this computer. Use Simulation Mode below for the demo.");
+      if (name === "NotReadableError") throw new Error("The webcam is busy in another app (Zoom/Teams?). Close it and try again.");
+      throw new Error(`Camera error: ${err.message || name}`);
+    }
+    video.srcObject = stream;
+    video.muted = true;
+    video.playsInline = true;
+    await new Promise((resolve) => {
+      if (video.readyState >= 2) resolve();
+      else video.onloadeddata = () => resolve();
+    });
+    await video.play();
+    return stream;
+  }
+  function stopCamera(video) {
+    const stream = video && video.srcObject;
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    if (video) video.srcObject = null;
+  }
+
+  // js/voice.js
+  var VoiceCoach = class {
+    constructor() {
+      this.supported = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+      this.lastSpokenAt = 0;
+      this.cooldowns = /* @__PURE__ */ new Map();
+      this.voices = [];
+      this.speaking = false;
+      if (this.supported) {
+        const load = () => {
+          this.voices = window.speechSynthesis.getVoices();
+        };
+        load();
+        window.speechSynthesis.addEventListener?.("voiceschanged", load);
+      }
+    }
+    get enabled() {
+      return this.supported && store.settings.voiceEnabled;
+    }
+    setEnabled(on) {
+      store.saveSettings({ voiceEnabled: !!on });
+      if (!on) this.stop();
+    }
+    toggle() {
+      this.setEnabled(!store.settings.voiceEnabled);
+      return store.settings.voiceEnabled;
+    }
+    _voiceFor(lang2) {
+      const want = lang2 === "ar" ? ["ar-EG", "ar-SA", "ar"] : ["en-GB", "en-US", "en"];
+      for (const w of want) {
+        const v2 = this.voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(w.toLowerCase()));
+        if (v2) return v2;
+      }
+      return null;
+    }
+    /**
+     * priority: 'high' interrupts anything; 'normal' waits for silence; 'low' is dropped if busy.
+     * key: cue identity for cooldown so the same cue never repeats within cooldownMs.
+     */
+    say(text, { priority = "normal", key = text, cooldownMs = 3500, lang: lang2 } = {}) {
+      if (!this.enabled || !text) return false;
+      const now = performance.now();
+      const last = this.cooldowns.get(key) || 0;
+      if (now - last < cooldownMs) return false;
+      const synth = window.speechSynthesis;
+      const busy2 = synth.speaking || synth.pending;
+      if (busy2 && priority === "low") return false;
+      if (busy2 && priority === "normal" && now - this.lastSpokenAt < 1800) return false;
+      if (busy2) synth.cancel();
+      const useLang = lang2 || store.settings.voiceLang || "en";
+      const u = new SpeechSynthesisUtterance(text);
+      const voice2 = this._voiceFor(useLang);
+      if (voice2) u.voice = voice2;
+      u.lang = voice2?.lang || (useLang === "ar" ? "ar-EG" : "en-US");
+      u.rate = 1.04;
+      u.pitch = 1;
+      u.volume = 1;
+      u.onend = () => {
+        this.speaking = false;
+      };
+      this.speaking = true;
+      synth.speak(u);
+      this.cooldowns.set(key, now);
+      this.lastSpokenAt = now;
+      return true;
+    }
+    stop() {
+      if (this.supported) window.speechSynthesis.cancel();
+      this.speaking = false;
+    }
+  };
+  var voice = new VoiceCoach();
+
+  // js/bodyscan.js
+  var FRONT_SEC = 10;
+  var SIDE_SEC = 6;
+  var GIVE_UP_SEC = 75;
+  var deg = (r) => r * 180 / Math.PI;
+  var mid3 = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  var vis2 = (p) => p.visibility ?? 1;
+  var SCAN_CHECKS = {
+    head: { view: "front", name: "Head", ok: 3, watch: 6 },
+    shoulders: { view: "front", name: "Shoulders", ok: 2, watch: 4 },
+    pelvis: { view: "front", name: "Pelvis", ok: 2, watch: 4 },
+    trunk: { view: "front", name: "Trunk", ok: 2, watch: 4 },
+    kneeL: { view: "front", name: "Left knee", ok: 6, watch: 10 },
+    kneeR: { view: "front", name: "Right knee", ok: 6, watch: 10 },
+    neck: { view: "side", name: "Neck", ok: 15, watch: 25 },
+    trunkSide: { view: "side", name: "Trunk from the side", ok: 5, watch: 10 }
+  };
+  function gradeOf(key, value) {
+    const c = SCAN_CHECKS[key];
+    const v2 = Math.abs(value);
+    return v2 <= c.ok ? "ok" : v2 <= c.watch ? "watch" : "show";
+  }
+  function measureFrontView(p) {
+    const need = [7, 8, 11, 12, 23, 24, 25, 26, 27, 28];
+    if (need.some((i) => vis2(p[i]) < 0.5)) return { ok: false, why: vis2(p[27]) < 0.5 || vis2(p[28]) < 0.5 ? "Step back until your feet are in the picture" : "I need to see you from head to feet" };
+    if (p.some((q, i) => need.includes(i) && (q.y < 5e-3 || q.y > 0.995))) return { ok: false, why: "Step back a little, you are cut off" };
+    const sh = mid3(p[11], p[12]);
+    const hip = mid3(p[23], p[24]);
+    const torso = Math.hypot(sh.x - hip.x, sh.y - hip.y);
+    const wide = p[11].x - p[12].x;
+    if (wide < torso * 0.42) return { ok: false, why: "Turn to face the camera" };
+    const level = (l, r) => deg(Math.atan2(l.y - r.y, l.x - r.x));
+    const knee = (h, k, a, sg) => {
+      const t = (k.y - h.y) / (a.y - h.y || 1);
+      const off = (h.x + (a.x - h.x) * t - k.x) * sg;
+      return deg(Math.atan2(off, k.y - h.y)) + deg(Math.atan2(off, a.y - k.y));
+    };
+    return {
+      ok: true,
+      values: {
+        head: level(p[7], p[8]),
+        shoulders: level(p[11], p[12]),
+        pelvis: level(p[23], p[24]),
+        trunk: deg(Math.atan2(sh.x - hip.x, hip.y - sh.y)),
+        // positive = leaning to their left
+        kneeL: knee(p[23], p[25], p[27], 1),
+        kneeR: knee(p[24], p[26], p[28], -1)
+      }
+    };
+  }
+  function measureSideView(p) {
+    const e = vis2(p[7]) >= vis2(p[8]) ? 7 : 8;
+    const L = e === 7;
+    const ear = p[e];
+    const s = p[L ? 11 : 12];
+    const h = p[L ? 23 : 24];
+    if ([ear, s, h].some((q) => vis2(q) < 0.45)) return { ok: false, why: "Turn side-on, with your ear, shoulder and hip in view" };
+    const torso = Math.hypot(s.x - h.x, s.y - h.y);
+    if (Math.abs(p[11].x - p[12].x) > torso * 0.45) return { ok: false, why: "Turn a bit more, fully side-on" };
+    const dir = Math.sign(p[0].x - ear.x) || 1;
+    if (s.y <= ear.y || h.y <= s.y) return { ok: false, why: "Stand up straight in front of the camera" };
+    return { ok: true, values: { neck: deg(Math.atan2((ear.x - s.x) * dir, s.y - ear.y)), trunkSide: deg(Math.atan2((s.x - h.x) * dir, h.y - s.y)) } };
+  }
+  var median = (a) => {
+    const s = a.slice().sort((x, y) => x - y);
+    return s[Math.floor(s.length / 2)];
+  };
+  var spread = (a) => {
+    const s = a.slice().sort((x, y) => x - y);
+    return s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)];
+  };
+  function summarise(samples) {
+    const keys = Object.keys(samples[0]);
+    const values = {};
+    let wobble = 0;
+    keys.forEach((k) => {
+      const a = samples.map((s) => s[k]);
+      values[k] = Math.round(median(a) * 10) / 10;
+      wobble = Math.max(wobble, k.startsWith("knee") ? 0 : spread(a));
+    });
+    const lines = [values.head, values.shoulders, values.pelvis];
+    const tilted = lines.every((v2) => v2 !== void 0) && Math.min(...lines.map(Math.abs)) >= 2 && new Set(lines.map(Math.sign)).size === 1 && Math.max(...lines) - Math.min(...lines) < 2;
+    return { values, moved: wobble > 3, tilted };
+  }
+  var r0 = (v2) => Math.round(Math.abs(v2));
+  function sentence(key, v2) {
+    const g = gradeOf(key, v2);
+    const higher = v2 > 0 ? "right" : "left";
+    switch (key) {
+      case "head":
+        return g === "ok" ? "Your head sits level." : `Your head tilts to the ${v2 > 0 ? "left" : "right"} by ${r0(v2)}\xB0.`;
+      case "shoulders":
+        return g === "ok" ? "Your shoulders are level." : `Your ${higher} shoulder sits higher, by ${r0(v2)}\xB0.`;
+      case "pelvis":
+        return g === "ok" ? "Your pelvis is level." : `Your pelvis is higher on the ${higher}, by ${r0(v2)}\xB0.`;
+      case "trunk":
+        return g === "ok" ? "Your trunk stacks straight over your pelvis." : `Your trunk leans to the ${v2 > 0 ? "left" : "right"} by ${r0(v2)}\xB0.`;
+      case "kneeL":
+      case "kneeR":
+        return g === "ok" ? "In line with your hip and ankle." : `Sits ${v2 > 0 ? "inside" : "outside"} the hip to ankle line, by ${r0(v2)}\xB0.`;
+      case "neck":
+        return g === "ok" ? "Your ear sits close to over your shoulder." : `Your head sits forward of your shoulder, ${r0(v2)}\xB0 from vertical.`;
+      default:
+        return g === "ok" ? "Your shoulders stack over your hips." : `You lean ${v2 > 0 ? "forward" : "back"} by ${r0(v2)}\xB0.`;
+    }
+  }
+  var TRY = {
+    head: ["Side neck stretch", "Ear toward shoulder on each side, hold 20 seconds, 3 times. Check that your screen is straight in front of you."],
+    shoulders: ["Shrug and drop", "Lift both shoulders, then let them fall slowly, 10 times. Swap the shoulder that carries your bag."],
+    pelvis: ["Stand on both legs", "Notice if you always rest on one leg. A level difference that stays can have many causes, so ask your PT to check it by hand."],
+    trunk: ["Wall stand", "Back against a wall, feet a hand-width away, breathe slowly for 1 minute, twice a day."],
+    knee: ["Slow mini-squat at a mirror", "Keep each kneecap over the second toe, 2 sets of 8. Stop if it hurts."],
+    neck: ["Chin tuck", "Slide your chin straight back, hold 5 seconds, 10 times. Raise your screen so the top is at eye level."],
+    trunkSide: ["Tall standing breaks", "Every 30 to 45 minutes stand up, weight in mid-foot, and roll your shoulders back 10 times."]
+  };
+  function drillsFor(values) {
+    const list = Object.entries(values).filter(([k, v2]) => gradeOf(k, v2) !== "ok").sort((a, b) => Math.abs(b[1]) / SCAN_CHECKS[b[0]].watch - Math.abs(a[1]) / SCAN_CHECKS[a[0]].watch).map(([k]) => k.startsWith("knee") ? "knee" : k);
+    return [...new Set(list)].slice(0, 2).map((k) => TRY[k]);
+  }
+  var rig = null;
+  var selected = null;
+  function destroyBodyScan() {
+    if (rig) {
+      rig.stop();
+      rig = null;
+    }
+  }
+  function demoPose(view2, t = 0, aspect = 16 / 9, size = 1) {
+    const sway = Math.sin(t * 1.7) * 0.25;
+    const w = buildBody({ trunkLateral: view2 === "front" ? 1.6 * size + sway : 0, trunkForward: view2 === "side" ? 3 * size + sway : 0, armL: { abd: 9, flex: 0, elbow: 170 }, armR: { abd: 9, flex: 0, elbow: 170 } });
+    if (view2 === "front") {
+      [12, 14, 16, 18, 20, 22].forEach((i) => {
+        w[i].y -= 0.024 * size;
+      });
+      w[24].y -= 7e-3 * size;
+      w[23].y += 3e-3 * size;
+      w[26].x += 0.012;
+      w[7].y += 4e-3 * size;
+      w[8].y -= 3e-3 * size;
+    } else {
+      for (let i = 0; i <= 10; i += 1) {
+        w[i].z -= 0.075 * size;
+        w[i].y += 0.012 * size;
+      }
+    }
+    return projectToImage(w, { yawDeg: view2 === "side" ? -88 : 0, aspect, zoom: 0.46, offsetY: 0.03 });
+  }
+  function scanPicture(view2, side, { photo = null, w = 460, h = 600 } = {}) {
+    const pts = unpackPose(side.pose);
+    const tf = fitPoses([pts], w, h, 46);
+    const p = tf.sets[0];
+    let grid = "";
+    for (let x = w / 2 % 32; x < w; x += 32) grid += `<path d="M${x} 0V${h}"/>`;
+    for (let y = (h - 46) % 32; y < h; y += 32) grid += `<path d="M0 ${y}H${w}"/>`;
+    const tone = { ok: "#1C8F5A", watch: "#C77F0A", show: "#D93B30" };
+    const label = (x, y, text, c, anchor = "start") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-family="Alexandria, Arial, sans-serif" font-weight="700" font-size="17" fill="${c}" stroke="#fff" stroke-width="5" paint-order="stroke">${text}</text>`;
+    const v2 = side.values;
+    let marks = "";
+    if (view2 === "front") {
+      const bar = (a3, b, key, ext) => {
+        const c = tone[gradeOf(key, v2[key])];
+        const dx = b.x - a3.x;
+        const dy = b.y - a3.y;
+        const l = Math.hypot(dx, dy) || 1;
+        const ux = dx / l;
+        const uy = dy / l;
+        const m = mid3(a3, b);
+        marks += `<path d="M${m.x - 95 - ext} ${m.y}H${m.x + 95 + ext}" stroke="#12261F" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 5"/><path d="M${(a3.x - ux * ext).toFixed(1)} ${(a3.y - uy * ext).toFixed(1)}L${(b.x + ux * ext).toFixed(1)} ${(b.y + uy * ext).toFixed(1)}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M${(a3.x - ux * ext).toFixed(1)} ${(a3.y - uy * ext).toFixed(1)}L${(b.x + ux * ext).toFixed(1)} ${(b.y + uy * ext).toFixed(1)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>${label(m.x + 104 + ext, m.y + 6, `${r0(v2[key])}\xB0`, c)}`;
+      };
+      bar(p[8], p[7], "head", 30);
+      bar(p[12], p[11], "shoulders", 34);
+      bar(p[24], p[23], "pelvis", 44);
+      [["kneeR", 24, 26, 28], ["kneeL", 23, 25, 27]].forEach(([k, a3, b, c]) => {
+        if (gradeOf(k, v2[k]) === "ok") return;
+        marks += `<path d="M${p[a3].x} ${p[a3].y}L${p[b].x} ${p[b].y}L${p[c].x} ${p[c].y}" fill="none" stroke="${tone[gradeOf(k, v2[k])]}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      });
+      const a2 = mid3(p[27], p[28]);
+      marks = `<path d="M${a2.x} 14V${h - 40}" stroke="#2760D1" stroke-width="2" stroke-dasharray="9 5"/><circle cx="${a2.x}" cy="${h - 36}" r="5" fill="#2760D1"/>${marks}`;
+    } else {
+      const L = vis2(p[7]) >= vis2(p[8]);
+      const ear = p[L ? 7 : 8];
+      const s = p[L ? 11 : 12];
+      const hp = p[L ? 23 : 24];
+      const an = p[L ? 27 : 28];
+      const cn = tone[gradeOf("neck", v2.neck)];
+      const ct = tone[gradeOf("trunkSide", v2.trunkSide)];
+      const dir = Math.sign(p[0].x - ear.x) || 1;
+      marks = `<path d="M${an.x} 14V${h - 40}" stroke="#2760D1" stroke-width="2" stroke-dasharray="9 5"/>
+      <path d="M${s.x} ${s.y}V${ear.y - 34}" stroke="#12261F" stroke-opacity=".5" stroke-width="1.5" stroke-dasharray="3 5"/>
+      <path d="M${hp.x} ${hp.y}L${s.x} ${s.y}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M${hp.x} ${hp.y}L${s.x} ${s.y}" stroke="${ct}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M${s.x} ${s.y}L${ear.x} ${ear.y}" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M${s.x} ${s.y}L${ear.x} ${ear.y}" stroke="${cn}" stroke-width="4" stroke-linecap="round"/>
+      ${[ear, s, hp].map((q) => `<circle cx="${q.x}" cy="${q.y}" r="6" fill="#fff" stroke="#12261F" stroke-width="2"/>`).join("")}
+      ${label(ear.x + dir * 66, ear.y - 20, `${r0(v2.neck)}\xB0`, cn, dir > 0 ? "start" : "end")}${label(hp.x + dir * 60, (hp.y + s.y) / 2, `${r0(v2.trunkSide)}\xB0`, ct, dir > 0 ? "start" : "end")}`;
+    }
+    const a = side.pose.a;
+    const pic = photo ? `<image href="${photo}" x="${tf.ox}" y="${tf.oy}" width="${(a * tf.k).toFixed(1)}" height="${tf.k.toFixed(1)}" preserveAspectRatio="none"/>` : personSvg(p);
+    const cap = view2 === "front" ? `<text x="14" y="${h - 14}" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="14" fill="#33473F">Your right</text><text x="${w - 14}" y="${h - 14}" text-anchor="end" font-family="IBM Plex Sans Arabic, Arial, sans-serif" font-size="14" fill="#33473F">Your left</text>` : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" class="scan-pic" role="img" aria-label="Posture picture, ${view2} view"><rect width="${w}" height="${h}" fill="#EEF4EC"/><g stroke="#C5D6CB" stroke-width="1">${grid}</g><path d="M0 ${h - 40}H${w}" stroke="#8FA99C" stroke-width="2"/>${pic}${marks}<rect y="${h - 34}" width="${w}" height="34" fill="#EEF4EC" fill-opacity=".9"/>${cap}</svg>`;
+  }
+  function allValues(rec) {
+    return { ...rec.front.values, ...rec.side ? rec.side.values : {} };
+  }
+  function headline(values) {
+    const worst = Object.entries(values).filter(([k, v2]) => gradeOf(k, v2) === "show").map(([k]) => SCAN_CHECKS[k].name.toLowerCase());
+    const some = Object.entries(values).filter(([k, v2]) => gradeOf(k, v2) === "watch").map(([k]) => SCAN_CHECKS[k].name.toLowerCase());
+    const join = (a) => a.length > 1 ? `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}` : a[0];
+    if (worst.length) return `Show your PT: ${join(worst)}.`;
+    if (some.length) return `Mostly even. Keep an eye on: ${join(some)}.`;
+    return "You stand evenly. Nothing stands out.";
+  }
+  function report(rec, prev) {
+    const values = allValues(rec);
+    const before = prev ? allValues(prev) : {};
+    const word = { ok: "Even", watch: "Slight", show: "Show your PT" };
+    const drills = drillsFor(values);
+    return `
+    <article class="sheet scan-sheet">
+      <div class="scan-pics ${rec.side ? "two" : ""}" data-pics>
+        <figure data-pic="front">${scanPicture("front", rec.front)}</figure>
+        ${rec.side ? `<figure data-pic="side">${scanPicture("side", rec.side)}</figure>` : ""}
+      </div>
+      <div class="scan-notes">
+        <div class="sheet-small">Body scan, ${fmtDateTime(rec.date)}${rec.mode === "demo" ? " (demo person)" : ""}</div>
+        <h2 class="scan-head">${escapeHtml(headline(values))}</h2>
+        ${rec.front.tilted ? `<p class="scan-warn">${icon("laptop")} <span>Your head, shoulders and pelvis all tilt the same way. That is usually a tilted laptop, so level it and scan again before reading these numbers.</span></p>` : ""}
+        ${rec.front.moved || rec.side?.moved ? `<p class="scan-warn">${icon("move")} <span>You moved a lot during the scan, so read this one loosely.</span></p>` : ""}
+        <dl class="scan-list">
+          ${Object.keys(SCAN_CHECKS).filter((k) => values[k] !== void 0).map((k) => {
+      const g = gradeOf(k, values[k]);
+      return `<div class="${g}"><dt>${SCAN_CHECKS[k].name}</dt><dd>${escapeHtml(sentence(k, values[k]))}${before[k] !== void 0 && r0(before[k]) !== r0(values[k]) ? ` <span class="was">Was ${r0(before[k])}\xB0 on ${fmtDate(prev.date)}.</span>` : ""}</dd><dd class="g">${word[g]}</dd></div>`;
+    }).join("")}
+        </dl>
+        <p class="sheet-small">No one is perfectly even, and small differences are normal. A webcam reads a tilt to within about 2\xB0. This is a screening picture for you and your PT, not a diagnosis.</p>
+      </div>
+      ${drills.length ? `<div class="scan-todo"><h3 class="sheet-h3">Try this week</h3><ul class="scan-try">${drills.map(([t, d]) => `<li><b>${t}.</b> ${d}</li>`).join("")}</ul></div>` : ""}
+    </article>`;
+  }
+  function renderBodyScan(host2, patient) {
+    destroyBodyScan();
+    const hist = store.getRecords("bodyScans", patient.id);
+    const rec = hist.find((h) => h.id === selected) || hist[hist.length - 1] || null;
+    const prev = rec ? hist[hist.indexOf(rec) - 1] : null;
+    host2.innerHTML = `
+    <div data-live-area ${rec ? "hidden" : ""}></div>
+    <div data-report>${rec ? `
+      <div class="scan-bar">
+        <button class="btn btn-primary" data-new>${icon("scan-line")} New scan</button>
+        ${!rec.side ? `<button class="btn btn-ghost" data-side>${icon("user-round")} Add the side view</button>` : ""}
+        ${hist.length > 1 ? `<label class="scan-pick">Show <select class="select" data-pick>${hist.slice().reverse().map((h) => `<option value="${h.id}" ${h === rec ? "selected" : ""}>${fmtDateTime(h.date)}</option>`).join("")}</select></label>` : ""}
+      </div>${report(rec, prev)}` : ""}</div>`;
+    refreshIcons(host2);
+    const area = host2.querySelector("[data-live-area]");
+    const start = (view2, base = null) => {
+      host2.querySelector("[data-report]").hidden = true;
+      area.hidden = false;
+      mountStage(area, host2, patient, view2, base);
+    };
+    if (!rec) mountStage(area, host2, patient, "front", null);
+    else {
+      if (rec.photo) ["front", "side"].forEach((v2) => rec[v2] && loadPhoto(`${rec.id}_${v2}`).then((ph) => {
+        const f = host2.querySelector(`[data-pic="${v2}"]`);
+        if (ph && f) f.innerHTML = scanPicture(v2, rec[v2], { photo: ph });
+      }));
+      host2.querySelector("[data-new]").addEventListener("click", () => start("front"));
+      host2.querySelector("[data-side]")?.addEventListener("click", () => start("side", rec));
+      host2.querySelector("[data-pick]")?.addEventListener("change", (e) => {
+        selected = e.target.value;
+        renderBodyScan(host2, patient);
+      });
+    }
+  }
+  function mountStage(area, host2, patient, view2, base) {
+    destroyBodyScan();
+    const front = view2 === "front";
+    const secs = front ? FRONT_SEC : SIDE_SEC;
+    area.innerHTML = `
+    <div class="stage scan-stage">
+      <video playsinline muted></video><canvas class="overlay"></canvas>
+      <div class="stage-hud"><span class="hud-chip" data-chip>${front ? "Front view" : "Side view"}</span></div>
+      <div class="scan-timer" data-timer hidden><span data-left>${secs}</span><i><b data-fill></b></i></div>
+      <div class="stage-overlay" data-ov><div class="max-w-md">
+        <div class="romcam-ask">${front ? "Stand facing the camera, arms relaxed, feet hip-width apart" : "Turn side-on and look straight ahead"}</div>
+        <p class="opacity-80 mt-3 mb-5 text-sm">${front ? "Put the laptop level, about waist height, and step back 2 to 3 metres until your whole body shows. Fitted clothes read better. Then stand the way you normally do for 10 seconds." : "Same distance as before. 6 seconds this time."}</p>
+        <label class="check scan-keep"><input type="checkbox" data-keep ${store.settings.keepPhotos ? "checked" : ""}/> <span>Keep a photo for before and after. Your face is blurred and it stays on this device.</span></label>
+        <div class="flex flex-wrap gap-2 justify-center mt-5">
+          <button class="btn btn-tape" data-live>${icon("camera")} Start the scan</button>
+          <button class="btn btn-ghost" data-demo>Try it with a demo person</button>
+          ${base || store.getRecords("bodyScans", patient.id).length ? '<button class="btn btn-ghost" data-cancel>Back to my report</button>' : ""}
+        </div>
+        <div class="text-sm mt-3" data-err role="alert"></div>
+      </div></div>
+    </div>`;
+    refreshIcons(area);
+    const video = area.querySelector("video");
+    const canvas = area.querySelector("canvas");
+    const ctx = canvas.getContext("2d");
+    const ov = area.querySelector("[data-ov]");
+    const chip = area.querySelector("[data-chip]");
+    const setChip = (t) => {
+      if (chip.textContent !== t) chip.textContent = t;
+    };
+    let raf = 0;
+    let stopped = false;
+    rig = { stop: () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stopCamera(video);
+      voice.stop();
+    } };
+    area.querySelector("[data-cancel]")?.addEventListener("click", () => renderBodyScan(host2, patient));
+    area.querySelector("[data-keep]").addEventListener("change", (e) => store.saveSettings({ keepPhotos: e.target.checked }));
+    const run2 = (mode2) => {
+      ov.hidden = true;
+      area.querySelector("[data-timer]").hidden = false;
+      canvas.width = mode2 === "live" ? video.videoWidth || 1280 : 1280;
+      canvas.height = mode2 === "live" ? video.videoHeight || 720 : 720;
+      const aspect = canvas.width / canvas.height;
+      const samples = [];
+      let good = 0;
+      let last = performance.now();
+      const t0 = last;
+      let lastVideo = -1;
+      let keepImg = null;
+      let photo = null;
+      let saidHold = false;
+      voice.say(front ? "Step back until I can see your feet, then stand still." : "Turn side on and look straight ahead.", { priority: "high", key: `scan-${view2}`, cooldownMs: 0, lang: "en" });
+      const loop = () => {
+        if (stopped) return;
+        raf = requestAnimationFrame(loop);
+        const now = performance.now();
+        let img = null;
+        if (mode2 === "live") {
+          if (video.readyState < 2 || video.currentTime === lastVideo) return;
+          lastVideo = video.currentTime;
+          try {
+            img = detect(video, now)?.landmarks?.[0] || null;
+          } catch (e) {
+            console.error(e);
+          }
+        } else img = demoPose(view2, now / 1e3, aspect);
+        const dt = Math.min(0.2, (now - last) / 1e3);
+        last = now;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let m = { ok: false, why: "Step into the picture" };
+        if (img) {
+          if (mode2 === "demo") {
+            ctx.fillStyle = "#0F3D35";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            paintPerson(ctx, img, canvas.width, canvas.height);
+          }
+          const pts = img.map((p) => ({ ...p, x: p.x * aspect }));
+          m = front ? measureFrontView(pts) : measureSideView(pts);
+          drawLines(ctx, img, canvas.width, canvas.height, view2, m.ok);
+        }
+        if (m.ok) {
+          samples.push(m.values);
+          good += dt;
+          keepImg = img;
+          if (!saidHold) {
+            saidHold = true;
+            voice.say("Good. Hold still.", { priority: "high", key: "scan-hold", cooldownMs: 0, lang: "en" });
+          }
+          if (mode2 === "live" && store.settings.keepPhotos && !photo && good > secs * 0.6) photo = { data: grabPhoto(video, img), pose: packPose(img, aspect) };
+          setChip("Hold still");
+        } else setChip(m.why);
+        const left = Math.max(0, secs - good);
+        area.querySelector("[data-left]").textContent = Math.ceil(left);
+        area.querySelector("[data-fill]").style.width = `${Math.min(100, good / secs * 100)}%`;
+        if (left <= 0 && samples.length >= 10) {
+          finish(mode2, samples, photo ? photo.pose : packPose(keepImg, aspect), photo?.data);
+          return;
+        }
+        if (now - t0 > GIVE_UP_SEC * 1e3) {
+          stopped = true;
+          cancelAnimationFrame(raf);
+          stopCamera(video);
+          mountStage(area, host2, patient, view2, base);
+          area.querySelector("[data-err]").textContent = `I couldn't get a clear ${front ? "full-body" : "side"} view. Move the laptop further away, turn on a light in front of you, and try again.`;
+        }
+      };
+      loop();
+    };
+    const finish = async (mode2, samples, pose, photo) => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      stopCamera(video);
+      const side = { ...summarise(samples), pose };
+      let rec;
+      if (front) rec = store.addRecord("bodyScans", { patientId: patient.id, front: side, side: null, mode: mode2, photo: !!photo });
+      else rec = store.updateRecord("bodyScans", base.id, { side, photo: base.photo || !!photo });
+      if (!rec) return;
+      if (photo) {
+        try {
+          await savePhoto(`${rec.id}_${view2}`, photo);
+        } catch {
+          toast("The scan is saved, but this browser could not keep the photo", "warning");
+        }
+      }
+      if (!front) store.addRecord("postureChecks", { patientId: patient.id, forward: Math.max(0, Math.round(side.values.neck)), shoulderTilt: Math.round(Math.abs(rec.front.values.shoulders)), mode: mode2 });
+      selected = rec.id;
+      voice.say(front ? "Done. Your report is ready." : "Done.", { priority: "high", key: "scan-done", cooldownMs: 0, lang: "en" });
+      if (host2.isConnected) renderBodyScan(host2, patient);
+    };
+    area.querySelector("[data-live]").addEventListener("click", async () => {
+      const err = area.querySelector("[data-err]");
+      const btn = area.querySelector("[data-live]");
+      btn.disabled = true;
+      err.textContent = "Loading the pose model. The first time takes a few seconds.";
+      try {
+        await loadPoseLandmarker(() => {
+        });
+        if (stopped) return;
+        await startCamera(video);
+        if (stopped) {
+          stopCamera(video);
+          return;
+        }
+        run2("live");
+      } catch (e) {
+        btn.disabled = false;
+        err.textContent = e.message;
+      }
+    });
+    area.querySelector("[data-demo]").addEventListener("click", () => run2("demo"));
+  }
+  function drawLines(ctx, lm, W3, H3, view2, ok) {
+    const P = (i) => [lm[i].x * W3, lm[i].y * H3];
+    const line = (a, b, c2, w) => {
+      ctx.strokeStyle = c2;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(...a);
+      ctx.lineTo(...b);
+      ctx.stroke();
+    };
+    ctx.lineCap = "round";
+    const lw = Math.max(3, W3 / 260);
+    SKELETON.forEach(([a, b]) => {
+      if (vis2(lm[a]) > 0.35 && vis2(lm[b]) > 0.35) line(P(a), P(b), "rgba(255,255,255,.55)", lw * 0.7);
+    });
+    const c = ok ? "#F5C518" : "rgba(245,197,24,.4)";
+    if (view2 === "front") [[7, 8], [11, 12], [23, 24]].forEach(([a, b]) => line(P(a), P(b), c, lw * 1.8));
+    else {
+      const L = vis2(lm[7]) >= vis2(lm[8]);
+      line(P(L ? 7 : 8), P(L ? 11 : 12), c, lw * 1.8);
+      line(P(L ? 11 : 12), P(L ? 23 : 24), c, lw * 1.8);
+    }
+  }
+
+  // js/compare.js
+  var J = { left: { S: 11, E: 13, W: 15, H: 23, K: 25, A: 27 }, right: { S: 12, E: 14, W: 16, H: 24, K: 26, A: 28 } };
+  var TRI = { shoulder_abduction: "ESH", shoulder_flexion: "ESH", elbow_flexion: "SEW", mini_squat: "HKA", knee_extension: "HKA", sit_to_stand: "HKA", hip_flexion_march: "SHK", hip_abduction: "KH" };
+  var FURTHER = { mini_squat: "deeper", elbow_flexion: "more bend", knee_extension: "straighter", sit_to_stand: "straighter" };
+  var group = null;
+  var pick = { a: null, b: null };
+  var onTop = false;
+  var lastPid = null;
+  function demoSnapshot(id, patientId, exerciseId, angle, side, date) {
+    const world = exercisePose(exerciseId, 1, { side, peakScale: scaleForAngle(exerciseId, angle, side) });
+    const img = projectToImage(world, { yawDeg: VIEW_YAW[exerciseId] || 0, aspect: 4 / 3 });
+    return { id, patientId, date, key: exerciseId, angle: Math.round(angle), side, pose: packPose(img, 4 / 3), mode: "demo", photo: false };
+  }
+  function groupsFor(p) {
+    const g = {};
+    store.getRecords("snapshots", p.id).forEach((s) => {
+      if (EXERCISES[s.key]) (g[s.key] = g[s.key] || []).push(s);
+    });
+    const scans = store.getRecords("bodyScans", p.id);
+    if (scans.length) g.scan_front = scans.map((s) => ({ ...s, key: "scan_front" }));
+    const sides = scans.filter((s) => s.side);
+    if (sides.length) g.scan_side = sides.map((s) => ({ ...s, key: "scan_side" }));
+    return g;
+  }
+  var nameOf = (k) => k === "scan_front" ? "Body scan, front" : k === "scan_side" ? "Body scan, side" : EXERCISES[k].name;
+  function jointsOf(s) {
+    const side = J[s.side === "left" ? "left" : "right"];
+    return TRI[s.key].split("").map((c) => side[c]);
+  }
+  function angleMark(p, s, color, r = 44, label = true) {
+    const [ai, vi, bi] = jointsOf(s);
+    const v2 = p[vi];
+    const a = p[ai];
+    let b = bi !== void 0 ? p[bi] : null;
+    if (!b) {
+      const sx = (p[11].x + p[12].x) / 2;
+      const sy = (p[11].y + p[12].y) / 2;
+      const hx = (p[23].x + p[24].x) / 2;
+      const hy = (p[23].y + p[24].y) / 2;
+      const l = Math.hypot(hx - sx, hy - sy) || 1;
+      b = { x: v2.x + (hx - sx) / l * 90, y: v2.y + (hy - sy) / l * 90 };
+    }
+    const u = (q) => {
+      const l = Math.hypot(q.x - v2.x, q.y - v2.y) || 1;
+      return [(q.x - v2.x) / l, (q.y - v2.y) / l];
+    };
+    const [ax, ay] = u(a);
+    const [bx, by] = u(b);
+    const cross = ax * by - ay * bx;
+    let mx = ax + bx;
+    let my = ay + by;
+    const ml = Math.hypot(mx, my) || 1;
+    mx /= ml;
+    my /= ml;
+    const line = (q, c, w) => `<path d="M${v2.x.toFixed(1)} ${v2.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const arc = `M${(v2.x + ax * r).toFixed(1)} ${(v2.y + ay * r).toFixed(1)}A${r} ${r} 0 0 ${cross > 0 ? 1 : 0} ${(v2.x + bx * r).toFixed(1)} ${(v2.y + by * r).toFixed(1)}`;
+    return `${line(a, "#fff", 8)}${line(b, "#fff", 8)}${line(a, color, 4)}${line(b, color, 4)}<path d="${arc}" fill="none" stroke="#fff" stroke-width="7"/><path d="${arc}" fill="none" stroke="${color}" stroke-width="3.5"/><circle cx="${v2.x.toFixed(1)}" cy="${v2.y.toFixed(1)}" r="6" fill="#fff" stroke="#12261F" stroke-width="2"/>${!label ? "" : `
+    <text x="${(v2.x + mx * (r + 34)).toFixed(1)}" y="${(v2.y + my * (r + 30) + 8).toFixed(1)}" text-anchor="middle" font-family="Alexandria, Arial, sans-serif" font-weight="800" font-size="26" fill="${color}" stroke="#fff" stroke-width="6" paint-order="stroke">${s.angle}\xB0</text>`}`;
+  }
+  var W = 460;
+  var H = 500;
+  var frame = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" class="scan-pic" role="img"><rect width="${W}" height="${H}" fill="#EEF4EC"/><path d="M0 ${H - 26}H${W}" stroke="#A9BDB2" stroke-width="2"/>${inner}</svg>`;
+  function pictureOf(s, photo) {
+    if (s.key === "scan_front") return scanPicture("front", s.front, { photo, w: W, h: H });
+    if (s.key === "scan_side") return scanPicture("side", s.side, { photo, w: W, h: H });
+    const tf = fitPoses([unpackPose(s.pose)], W, H, 26);
+    const p = tf.sets[0];
+    const pic = photo ? `<image href="${photo}" x="${tf.ox}" y="${tf.oy}" width="${(s.pose.a * tf.k).toFixed(1)}" height="${tf.k.toFixed(1)}" preserveAspectRatio="none"/>` : personSvg(p);
+    return frame(`${pic}${angleMark(p, s, "#C9302A")}`);
+  }
+  function onTopPicture(a, b) {
+    const poseOf = (s) => s.key === "scan_front" ? s.front.pose : s.key === "scan_side" ? s.side.pose : s.pose;
+    const norm3 = (s) => {
+      const p = unpackPose(poseOf(s));
+      const hx = (p[23].x + p[24].x) / 2;
+      const hy = (p[23].y + p[24].y) / 2;
+      const d = (i, j) => Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y);
+      const u = Math.max((d(11, 23) + d(12, 24)) / 2 / 0.5, d(23, 25) / 0.43, d(24, 26) / 0.43, d(25, 27) / 0.42, d(26, 28) / 0.42) || 1;
+      return p.map((q) => ({ ...q, x: (q.x - hx) / u, y: (q.y - hy) / u }));
+    };
+    const tf = fitPoses([norm3(a), norm3(b)], W * 1.5, H, 26);
+    const isScan = a.key.startsWith("scan");
+    const grey = { ...OUTFIT, skin: "#D5DED7", skinFar: "#C4CFC7", hair: "#A9B7AE", top: "#BCCBC2", topFar: "#AFC0B6", pants: "#C9D4CC", pantsFar: "#BAC7BE", shoe: "#DCE4DD", line: "#8FA296" };
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W * 1.5} ${H}" class="scan-pic" role="img" aria-label="Both snapshots on top of each other"><rect width="${W * 1.5}" height="${H}" fill="#EEF4EC"/><path d="M0 ${H - 26}H${W * 1.5}" stroke="#A9BDB2" stroke-width="2"/>${personSvg(tf.sets[0], { outfit: grey })}${personSvg(tf.sets[1], { opacity: 0.82 })}${isScan ? "" : `${angleMark(tf.sets[0], a, "#5E6E67", 64, false)}${angleMark(tf.sets[1], b, "#C9302A", 40)}`}</svg>`;
+  }
+  function verdict(a, b) {
+    if (a.key.startsWith("scan")) {
+      const va = a.key === "scan_front" ? a.front.values : a.side.values;
+      const vb = b.key === "scan_front" ? b.front.values : b.side.values;
+      const rows = Object.keys(vb).filter((k) => va[k] !== void 0).map((k) => ({ k, d: Math.round(Math.abs(vb[k])) - Math.round(Math.abs(va[k])), v: Math.round(Math.abs(vb[k])), w: Math.round(Math.abs(va[k])) }));
+      const real = rows.filter((r) => Math.abs(r.d) >= 2);
+      return { big: real.length ? real.map((r) => `${SCAN_CHECKS[r.k].name} ${r.w}\xB0 to ${r.v}\xB0`).join(", ") : "About the same", small: real.length ? "Closer to 0\xB0 is more even. Changes under 2\xB0 are within what a webcam can miss." : "No tilt changed by 2\xB0 or more, which is the least a webcam can tell apart.", good: real.length && real.every((r) => r.d < 0) && rows.every((r) => gradeOf(r.k, vb[r.k]) !== "show") };
+    }
+    const ex = EXERCISES[a.key];
+    const gain = ex.targetDir === "max" ? a.angle - b.angle : b.angle - a.angle;
+    const what = FURTHER[a.key] || "more lift";
+    if (Math.abs(gain) < 3) return { big: "About the same angle", small: `${a.angle}\xB0 then, ${b.angle}\xB0 now. Under 3\xB0 is within normal camera error.`, good: false };
+    return gain > 0 ? { big: `${gain}\xB0 ${what}`, small: `From ${a.angle}\xB0 on ${fmtDate(a.date)} to ${b.angle}\xB0 on ${fmtDate(b.date)}.`, good: true } : { big: `${-gain}\xB0 less than before`, small: `${a.angle}\xB0 on ${fmtDate(a.date)}, ${b.angle}\xB0 on ${fmtDate(b.date)}. One tired day can do this. If it stays, tell your PT.`, good: false };
+  }
+  function renderCompare(host2, patient, { readOnly = false } = {}) {
+    if (lastPid !== patient.id) {
+      group = null;
+      pick = { a: null, b: null };
+      lastPid = patient.id;
+    }
+    const groups = groupsFor(patient);
+    const keys = Object.keys(groups).sort((x, y) => groups[y].length - groups[x].length);
+    if (!keys.length) {
+      host2.innerHTML = `<div class="cmp-empty"><h2 class="h2">Nothing to compare yet</h2><p>Finish a camera workout or a body scan and the first picture lands here. Do the same thing again another day and you will see both, with the angles.</p>${readOnly ? "" : `<div class="flex flex-wrap gap-2"><button class="btn btn-primary" data-go="today">Go to today's exercises</button><button class="btn btn-ghost" data-go="bodyscan">Do a body scan</button></div>`}</div>`;
+      host2.querySelectorAll("[data-go]").forEach((b2) => b2.addEventListener("click", () => window.dispatchEvent(new CustomEvent("pg:go", { detail: { role: "patient", section: b2.dataset.go } }))));
+      return;
+    }
+    if (!keys.includes(group)) group = keys[0];
+    const list = groups[group];
+    const a = list.find((s) => s.id === pick.a) || list[0];
+    const b = list.find((s) => s.id === pick.b) || list[list.length - 1];
+    const one = list.length < 2;
+    const v2 = one || a === b ? null : verdict(a, b);
+    const rx = patient.prescription.exercises.find((e) => e.exerciseId === group);
+    const hasPhotos = list.some((s) => s.photo);
+    const opts2 = (sel) => list.map((s) => `<option value="${s.id}" ${s === sel ? "selected" : ""}>${fmtDateTime(s.date)}${s.angle !== void 0 ? `, ${s.angle}\xB0` : ""}</option>`).join("");
+    host2.innerHTML = `
+    <div class="cmp-tabs" role="tablist">${keys.map((k) => `<button role="tab" aria-selected="${k === group}" data-g="${k}" class="${k === group ? "on" : ""}">${escapeHtml(nameOf(k))}</button>`).join("")}</div>
+    <div class="sheet cmp-sheet">
+      <div class="cmp-top">
+        <div>${v2 ? `<div class="cmp-big ${v2.good ? "good" : ""}">${escapeHtml(v2.big)}</div><p>${escapeHtml(v2.small)}${rx ? ` Target ${targetText(group, exerciseParams(group, rx).targetAngle)}.` : ""}</p>` : `<div class="cmp-big">First picture saved</div><p>Do this again on another day to compare.</p>`}</div>
+        ${v2 ? `<div class="cmp-view"><button class="${onTop ? "" : "on"}" data-top="0" aria-pressed="${!onTop}">Side by side</button><button class="${onTop ? "on" : ""}" data-top="1" aria-pressed="${onTop}">On top of each other</button></div>` : ""}
+      </div>
+      ${v2 && onTop ? `<figure class="cmp-one">${onTopPicture(a, b)}<figcaption>Grey is ${fmtDate(a.date)}${a.angle !== void 0 ? ` (${a.angle}\xB0)` : ""}, colour is ${fmtDate(b.date)}${b.angle !== void 0 ? ` (${b.angle}\xB0)` : ""}. Both bodies are matched at the hips and drawn at the same height.</figcaption></figure>` : `<div class="cmp-two ${v2 ? "" : "solo"}">${(v2 ? [["a", a, "Before"], ["b", b, "After"]] : [["a", a, "First"]]).map(([id, s, t]) => `<figure><figcaption><b>${t}</b>${one ? `<span>${fmtDateTime(s.date)}</span>` : `<select class="select" data-pick="${id}" aria-label="${t} picture">${opts2(s)}</select>`}</figcaption><div data-pic="${id}">${pictureOf(s)}</div></figure>`).join("")}</div>`}
+      <div class="cmp-foot">
+        ${v2 ? `<button class="btn btn-ghost btn-sm" data-save>${icon("image-down")} Save as picture</button>` : ""}
+        ${hasPhotos && !readOnly ? `<button class="btn btn-ghost btn-sm" data-del>${icon("trash-2")} Delete these photos</button>` : ""}
+        <span class="sheet-small">${[a, b].some((s) => s.mode === "demo" || s.mode === "sim") ? "Drawn from demo data. " : ""}Your PT sees the drawn body and the angles. Photos never leave this device.</span>
+      </div>
+    </div>`;
+    refreshIcons(host2);
+    const again = () => renderCompare(host2, patient, { readOnly });
+    const photos = {};
+    const idOf = (s) => s.key === "scan_front" ? `${s.id}_front` : s.key === "scan_side" ? `${s.id}_side` : s.id;
+    if (!onTop) [["a", a], ["b", b]].forEach(([id, s]) => {
+      if (s.photo) loadPhoto(idOf(s)).then((ph) => {
+        const el = host2.querySelector(`[data-pic="${id}"]`);
+        if (ph && el) {
+          photos[id] = ph;
+          el.innerHTML = pictureOf(s, ph);
+        }
+      });
+    });
+    host2.querySelectorAll("[data-g]").forEach((x) => x.addEventListener("click", () => {
+      group = x.dataset.g;
+      pick = { a: null, b: null };
+      again();
+    }));
+    host2.querySelectorAll("[data-top]").forEach((x) => x.addEventListener("click", () => {
+      onTop = x.dataset.top === "1";
+      again();
+    }));
+    host2.querySelectorAll("select[data-pick]").forEach((x) => x.addEventListener("change", () => {
+      pick = { a: a.id, b: b.id, [x.dataset.pick]: x.value };
+      again();
+    }));
+    host2.querySelector("[data-save]")?.addEventListener("click", () => exportPng(a, b, v2, photos).catch(() => toast("Could not save the picture in this browser", "error")));
+    host2.querySelector("[data-del]")?.addEventListener("click", async () => {
+      if (!await confirmDialog({ title: "Delete these photos?", message: `Removes every photo of "${nameOf(group)}" from this device. The drawn body and the angles stay.`, confirmText: "Delete photos", danger: true })) return;
+      const kind = group.startsWith("scan") ? "bodyScans" : "snapshots";
+      for (const s of list) {
+        if (s.photo) {
+          await deletePhoto(idOf(s));
+          if (kind === "bodyScans") await deletePhoto(`${s.id}_${group === "scan_front" ? "side" : "front"}`);
+          store.updateRecord(kind, s.id, { photo: false });
+        }
+      }
+      toast("Photos deleted", "success");
+      if (host2.isConnected) again();
+    });
+  }
+  async function exportPng(a, b, v2, photos) {
+    const svgs = onTop ? [onTopPicture(a, b)] : [pictureOf(a, photos.a), pictureOf(b, photos.b)];
+    const imgs = await Promise.all(svgs.map((s) => new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = rej;
+      im.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s.replace("<svg ", `<svg width="${onTop ? W * 1.5 : W}" height="${H}" `))}`;
+    })));
+    const S2 = 2;
+    const c = document.createElement("canvas");
+    const cw = onTop ? W * 1.5 : W * 2 + 20;
+    c.width = (cw + 60) * S2;
+    c.height = (H + 160) * S2;
+    const x = c.getContext("2d");
+    x.scale(S2, S2);
+    x.fillStyle = "#FBFCF7";
+    x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#12261F";
+    x.font = "800 28px Alexandria, Arial";
+    x.fillText(v2.big, 30, 48);
+    x.font = '400 15px "IBM Plex Sans Arabic", Arial';
+    x.fillStyle = "#5E6E67";
+    x.fillText(`${nameOf(a.key)}. PhysioGuard, camera estimate.`, 30, 74);
+    imgs.forEach((im, i) => {
+      x.drawImage(im, 30 + i * (W + 20), 94, onTop ? W * 1.5 : W, H);
+      x.fillStyle = "#12261F";
+      x.font = '600 16px "IBM Plex Sans Arabic", Arial';
+      x.fillText(onTop ? `${fmtDate(a.date)} (grey) and ${fmtDate(b.date)}` : fmtDate(i ? b.date : a.date), 30 + i * (W + 20), H + 122);
+    });
+    const l = document.createElement("a");
+    l.href = c.toDataURL("image/png");
+    l.download = "physioguard-before-after.png";
+    document.body.appendChild(l);
+    l.click();
+    l.remove();
+  }
 
   // js/seed.js
   var DAYS = 16;
@@ -1258,7 +2582,7 @@
     ];
     const lessons = { pt_omar: { "hurt-harm": { done: true, correct: true, ts: ago(12) }, "motion-lotion": { done: true, correct: true, ts: ago(9) }, "desk-setup": { done: true, correct: false, ts: ago(4) } } };
     const postureChecks = [{ id: "pc_seed_1", patientId: "pt_omar", date: ago(3, 22), forward: 27, shoulderTilt: 3, mode: "live" }];
-    return {
+    const state = {
       version: 2,
       screenings,
       proms,
@@ -1278,6 +2602,40 @@
       evalChat: [],
       lastRepPrediction: null
     };
+    return { ...state, ...demoPictures(state), practicals: [] };
+  }
+  function demoPictures(state) {
+    const snapshots = [];
+    const bodyScans = [];
+    if (!state.seededAt) return { snapshots, bodyScans };
+    ["pt_omar", "pt_salma", "pt_youssef"].forEach((pid) => {
+      const p = (state.patients || []).find((x) => x.id === pid);
+      if (!p) return;
+      p.prescription.exercises.forEach((rx) => {
+        const list = (state.sessions || []).filter((s) => s.patientId === pid && s.exerciseId === rx.exerciseId && String(s.id).startsWith("ses_seed") && s.reps?.length);
+        if (list.length < 3) return;
+        [list[0], list[Math.floor(list.length / 2)], list[list.length - 1]].forEach((s, i) => {
+          const clean = s.reps.filter((r) => r.ok).map((r) => r.peak);
+          const angle = fToAngle(rx.exerciseId, Math.max(...clean.length ? clean : [s.reps[0].peak]));
+          snapshots.push(demoSnapshot(`snap_seed_${pid}_${rx.exerciseId}_${i}`, pid, rx.exerciseId, angle, p.side === "left" ? "left" : "right", s.date));
+        });
+      });
+    });
+    if ((state.patients || []).some((p) => p.id === "pt_omar")) {
+      const aspect = 16 / 9;
+      const scan = (id, days, ease3) => {
+        const view2 = (name, measure2) => {
+          const img = demoPose(name, 0, aspect, ease3);
+          const m = measure2(img.map((q) => ({ ...q, x: q.x * aspect })));
+          return { ...summarise([m.values]), pose: packPose(img, aspect) };
+        };
+        const d = new Date(new Date(state.seededAt).getTime() - days * 864e5);
+        bodyScans.push({ id, patientId: "pt_omar", date: d.toISOString(), front: view2("front", measureFrontView), side: view2("side", measureSideView), mode: "demo", photo: false });
+      };
+      scan("bs_seed_1", 13, 1.7);
+      scan("bs_seed_2", 2, 0.9);
+    }
+    return { snapshots, bodyScans };
   }
 
   // js/store.js
@@ -1368,12 +2726,15 @@
     }
     /** Adds collections introduced after v1 so older saved data keeps working. */
     _migrate() {
-      const st = this.state;
-      ["painLogs", "alerts", "evalPose", "evalChat", "screenings", "painMaps", "proms", "gonioTrials", "caseAttempts", "postureChecks"].forEach((k) => {
-        if (!Array.isArray(st[k])) st[k] = [];
+      const st2 = this.state;
+      ["painLogs", "alerts", "evalPose", "evalChat", "screenings", "painMaps", "proms", "gonioTrials", "caseAttempts", "postureChecks", "practicals"].forEach((k) => {
+        if (!Array.isArray(st2[k])) st2[k] = [];
+      });
+      ["snapshots", "bodyScans"].forEach((k) => {
+        if (!Array.isArray(st2[k])) st2[k] = demoPictures(st2)[k];
       });
       ["chats", "lessons"].forEach((k) => {
-        if (!st[k] || typeof st[k] !== "object" || Array.isArray(st[k])) st[k] = {};
+        if (!st2[k] || typeof st2[k] !== "object" || Array.isArray(st2[k])) st2[k] = {};
       });
     }
     replaceState(next, reason = "replace") {
@@ -1704,14 +3065,14 @@
   function rewardsOf(patientId, { lessonsDone: lessonsDone2 = 0, lessonsTotal = 8 } = {}) {
     const sessions = store.getSessions(patientId);
     const correct = sessions.reduce((a, s) => a + (s.correct || 0), 0);
-    const st = streak(patientId);
+    const st2 = streak(patientId);
     let best = 0;
-    let run = 0;
+    let run2 = 0;
     const days = Array.from(new Set(sessions.map((s) => dayKey(s.date)))).sort();
     days.forEach((d, i) => {
-      if (i && (new Date(d) - new Date(days[i - 1])) / 864e5 === 1) run += 1;
-      else run = 1;
-      best = Math.max(best, run);
+      if (i && (new Date(d) - new Date(days[i - 1])) / 864e5 === 1) run2 += 1;
+      else run2 = 1;
+      best = Math.max(best, run2);
     });
     const maps = store.getRecords("painMaps", patientId).length;
     const proms = store.getRecords("proms", patientId).length;
@@ -1735,7 +3096,7 @@
       { id: "checkin", name: "Honest tracker", desc: "Complete 2 weekly check-ins", icon: "clipboard-check", got: proms >= 2 },
       { id: "screen", name: "Checked in", desc: "Complete a self check-up", icon: "stethoscope", got: screens >= 1 }
     ];
-    return { xp, level, levelProgress: (xp - curBase) / (nextBase - curBase), toNext: nextBase - xp, correct, sessions: sessions.length, streak: st, bestStreak: best, badges };
+    return { xp, level, levelProgress: (xp - curBase) / (nextBase - curBase), toNext: nextBase - xp, correct, sessions: sessions.length, streak: st2, bestStreak: best, badges };
   }
   function painRange(patientId) {
     const logs = store.getPainLogs(patientId).filter((l) => l.type === "pre");
@@ -1772,7 +3133,7 @@
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: {
-          labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8, color: PALETTE.ink, font: { family: FONT, size: 12, weight: "600" } }
+          labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8, color: "#7C8F87", font: { family: FONT, size: 12, weight: "600" } }
         },
         tooltip: {
           backgroundColor: "#0F3D35",
@@ -1861,7 +3222,7 @@
         plugins: { legend: { display: false }, tooltip: { backgroundColor: "#0F3D35", padding: 10, cornerRadius: 10, callbacks: { label: (c) => ` ${c.parsed.x} failed reps` } } },
         scales: {
           x: { beginAtZero: true, grid: { color: PALETTE.grid }, ticks: { color: "#7C8F87", precision: 0 }, border: { display: false } },
-          y: { grid: { display: false }, ticks: { color: PALETTE.ink, font: { size: 11, weight: "600" } }, border: { display: false } }
+          y: { grid: { display: false }, ticks: { color: "#8FA39A", font: { size: 11, weight: "600" } }, border: { display: false } }
         }
       })
     });
@@ -2112,217 +3473,6 @@
     }
   };
 
-  // js/figure.js
-  var rad = (d) => d * Math.PI / 180;
-  var v = (x, y, z) => ({ x, y, z });
-  var add = (a, b) => v(a.x + b.x, a.y + b.y, a.z + b.z);
-  var scale = (a, s) => v(a.x * s, a.y * s, a.z * s);
-  var dot2 = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
-  var norm = (a) => {
-    const l = Math.sqrt(dot2(a, a)) || 1;
-    return scale(a, 1 / l);
-  };
-  var comb = (a, ca, b, cb) => add(scale(a, ca), scale(b, cb));
-  var DIM = { shoulderHalf: 0.18, hipHalf: 0.1, torso: 0.5, upperArm: 0.3, forearm: 0.27, thigh: 0.43, shin: 0.42, ankleHalf: 0.12 };
-  function buildBody(opts2 = {}) {
-    const o = {
-      kneeL: 178,
-      kneeR: 178,
-      valgus: 0,
-      trunkForward: 0,
-      trunkLateral: 0,
-      armL: { abd: 8, flex: 0, elbow: 172 },
-      armR: { abd: 8, flex: 0, elbow: 172 },
-      ...opts2
-    };
-    const P = new Array(33);
-    const legs = {};
-    [["L", 1, o.kneeL], ["R", -1, o.kneeR]].forEach(([s, sg, knee]) => {
-      const phi = 180 - knee;
-      const share = o.thighShare ?? 0.55;
-      const phs = rad(phi * (1 - share));
-      const pht = rad(phi * share);
-      const ankle = v(sg * DIM.ankleHalf, 0.86, 0);
-      let kneeP = add(ankle, scale(v(0, -Math.cos(phs), -Math.sin(phs)), DIM.shin));
-      kneeP = v(kneeP.x - sg * o.valgus * 0.075, kneeP.y, kneeP.z);
-      let hip = add(kneeP, scale(v(0, -Math.cos(pht), Math.sin(pht)), DIM.thigh));
-      hip = v(sg * DIM.hipHalf, hip.y, hip.z);
-      legs[s] = { ankle, knee: kneeP, hip };
-    });
-    const topDown = [["L", 1, o.legL], ["R", -1, o.legR]].filter(([, , l]) => l);
-    if (topDown.length) {
-      const ref = topDown.length === 2 ? v(0, 0, 0) : o.legL ? legs.R.hip : legs.L.hip;
-      topDown.forEach(([s, sg, l]) => {
-        const hip = v(sg * DIM.hipHalf, ref.y, ref.z);
-        const abd = rad(l.abd || 0);
-        const flex = rad(l.flex || 0);
-        let d = comb(v(0, 1, 0), Math.cos(abd), v(sg, 0, 0), Math.sin(abd));
-        d = norm(comb(d, Math.cos(flex), v(0, 0, -1), Math.sin(flex)));
-        const kneeP = add(hip, scale(d, DIM.thigh));
-        let bend = v(0, -d.z, d.y);
-        if (dot2(bend, bend) < 1e-6) bend = v(0, 0, 1);
-        bend = norm(bend);
-        const beta = rad(180 - (l.knee ?? 178));
-        const sdir = norm(comb(d, Math.cos(beta), bend, Math.sin(beta)));
-        legs[s] = { hip, knee: kneeP, ankle: add(kneeP, scale(sdir, DIM.shin)) };
-      });
-    }
-    const hipC = scale(add(legs.L.hip, legs.R.hip), 0.5);
-    const lam = rad(o.trunkForward);
-    const mu = rad(o.trunkLateral);
-    const up = norm(v(Math.sin(mu), -Math.cos(mu) * Math.cos(lam), -Math.cos(mu) * Math.sin(lam)));
-    const right = norm(v(Math.cos(mu), Math.sin(mu), 0));
-    const fwd = norm(v(0, Math.sin(lam), -Math.cos(lam)));
-    const down = scale(up, -1);
-    const shC = add(hipC, scale(up, DIM.torso));
-    const sh = { L: add(shC, scale(right, DIM.shoulderHalf)), R: add(shC, scale(right, -DIM.shoulderHalf)) };
-    const arms = {};
-    [["L", 1, o.armL], ["R", -1, o.armR]].forEach(([s, sg, a]) => {
-      const abd = rad(a.abd || 0);
-      const flex = rad(a.flex || 0);
-      const outward = scale(right, sg);
-      let dir = comb(down, Math.cos(abd), outward, Math.sin(abd));
-      dir = norm(comb(dir, Math.cos(flex), fwd, Math.sin(flex)));
-      const elbow = add(sh[s], scale(dir, DIM.upperArm));
-      const beta = rad(180 - (a.elbow ?? 172));
-      let bend = comb(fwd, 1, dir, -dot2(fwd, dir));
-      if (dot2(bend, bend) < 1e-6) bend = up;
-      bend = norm(bend);
-      const fdir = norm(comb(dir, Math.cos(beta), bend, Math.sin(beta)));
-      const wrist = add(elbow, scale(fdir, DIM.forearm));
-      arms[s] = { elbow, wrist, fdir };
-    });
-    const head = add(shC, scale(up, 0.2));
-    P[0] = add(head, v(0, 0, -0.09));
-    P[1] = add(P[0], v(0.025, -0.03, 0.01));
-    P[2] = add(P[0], v(0.035, -0.03, 0.01));
-    P[3] = add(P[0], v(0.045, -0.03, 0.015));
-    P[4] = add(P[0], v(-0.025, -0.03, 0.01));
-    P[5] = add(P[0], v(-0.035, -0.03, 0.01));
-    P[6] = add(P[0], v(-0.045, -0.03, 0.015));
-    P[7] = add(head, v(0.075, -0.01, 0));
-    P[8] = add(head, v(-0.075, -0.01, 0));
-    P[9] = add(P[0], v(0.02, 0.035, 0));
-    P[10] = add(P[0], v(-0.02, 0.035, 0));
-    P[11] = sh.L;
-    P[12] = sh.R;
-    P[13] = arms.L.elbow;
-    P[14] = arms.R.elbow;
-    P[15] = arms.L.wrist;
-    P[16] = arms.R.wrist;
-    const hand = (w, f, side) => [add(w, add(scale(f, 0.06), v(side * 0.02, 0, 0))), add(w, add(scale(f, 0.07), v(-side * 0.01, 0, -0.01))), add(w, add(scale(f, 0.04), v(-side * 0.025, 0, -0.02)))];
-    const hl = hand(arms.L.wrist, arms.L.fdir, 1);
-    const hr = hand(arms.R.wrist, arms.R.fdir, -1);
-    P[17] = hl[0];
-    P[18] = hr[0];
-    P[19] = hl[1];
-    P[20] = hr[1];
-    P[21] = hl[2];
-    P[22] = hr[2];
-    P[23] = legs.L.hip;
-    P[24] = legs.R.hip;
-    P[25] = legs.L.knee;
-    P[26] = legs.R.knee;
-    P[27] = legs.L.ankle;
-    P[28] = legs.R.ankle;
-    P[29] = add(legs.L.ankle, v(0, 0.04, 0.05));
-    P[30] = add(legs.R.ankle, v(0, 0.04, 0.05));
-    P[31] = add(legs.L.ankle, v(0.01, 0.05, -0.13));
-    P[32] = add(legs.R.ankle, v(-0.01, 0.05, -0.13));
-    return P.map((p) => ({ x: p.x - hipC.x, y: p.y - hipC.y, z: p.z - hipC.z, visibility: 0.99 }));
-  }
-  function projectToImage(world, { yawDeg = 0, aspect = 4 / 3, zoom = 0.48, offsetY = 0.04 } = {}) {
-    const y = rad(yawDeg);
-    const c = Math.cos(y);
-    const s = Math.sin(y);
-    return world.map((p) => {
-      const xr = p.x * c + p.z * s;
-      const zr = -p.x * s + p.z * c;
-      return { x: 0.5 + xr * zoom / aspect, y: 0.5 + offsetY + p.y * zoom, z: zr, visibility: p.visibility };
-    });
-  }
-  function exercisePose(exerciseId, t, { side = "right", distort = {}, peakScale = 1 } = {}) {
-    const k = Math.max(0, Math.min(1, t)) * peakScale;
-    const moving = side === "left" ? "armL" : "armR";
-    const other = side === "left" ? "armR" : "armL";
-    if (exerciseId === "shoulder_abduction") {
-      const abd = 6 + 86 * k;
-      return buildBody({
-        [moving]: { abd, flex: 4, elbow: distort.abd_bent_elbow ? 118 : 174 },
-        [other]: { abd: 7, flex: 0, elbow: 172 },
-        trunkLateral: distort.abd_trunk_lean ? (side === "left" ? -1 : 1) * 20 * Math.min(1, k * 1.4) : 1.5 * k
-      });
-    }
-    if (exerciseId === "mini_squat") {
-      const knee = 178 - 58 * k;
-      const lean = distort.squat_forward_lean ? 12 + 46 * k : 6 + 17 * k;
-      const valgus = distort.squat_valgus ? Math.min(1, k * 1.3) : 0;
-      return buildBody({
-        kneeL: knee,
-        kneeR: distort.squat_valgus ? knee + 4 * k : knee,
-        valgus,
-        trunkForward: lean,
-        armL: { abd: 12, flex: 25 + 55 * k, elbow: 170 },
-        armR: { abd: 12, flex: 25 + 55 * k, elbow: 170 }
-      });
-    }
-    if (exerciseId === "elbow_flexion") {
-      const elbow = 168 - 126 * k;
-      const drift = distort.curl_shoulder_drift ? 6 + 42 * k : 4;
-      return buildBody({
-        [moving]: { abd: 6, flex: drift, elbow },
-        [other]: { abd: 7, flex: 0, elbow: 170 }
-      });
-    }
-    if (exerciseId === "shoulder_flexion") {
-      return buildBody({
-        [moving]: { abd: 4, flex: 6 + 104 * k, elbow: distort.sflex_bent_elbow ? 118 : 174 },
-        [other]: { abd: 7, flex: 0, elbow: 172 },
-        trunkForward: distort.sflex_lean_back ? -24 * k : 0
-      });
-    }
-    const legKey = side === "left" ? "legL" : "legR";
-    if (exerciseId === "hip_abduction") {
-      return buildBody({
-        [legKey]: { abd: 2 + 40 * k, flex: 0, knee: distort.habd_knee_bent ? 132 : 177 },
-        trunkLateral: distort.habd_trunk_lean ? (side === "left" ? -1 : 1) * 20 * k : 0,
-        armL: { abd: 14, flex: 0, elbow: 165 },
-        armR: { abd: 14, flex: 0, elbow: 165 }
-      });
-    }
-    if (exerciseId === "knee_extension") {
-      const otherLeg = side === "left" ? "legR" : "legL";
-      return buildBody({
-        [legKey]: { abd: 3, flex: 90, knee: Math.min(178, 90 + 82 * k) },
-        [otherLeg]: { abd: 3, flex: 90, knee: 90 },
-        trunkForward: distort.kext_lean_back ? -30 * k : 2,
-        armL: { abd: 10, flex: 20, elbow: 120 },
-        armR: { abd: 10, flex: 20, elbow: 120 }
-      });
-    }
-    if (exerciseId === "sit_to_stand") {
-      const knee = Math.min(178, 90 + 88 * k);
-      const leanMax = distort.sts_trunk_flexion ? 72 : 40;
-      const valgus = distort.sts_valgus ? Math.sin(Math.PI * Math.min(1, k)) : 0;
-      return buildBody({
-        kneeL: knee,
-        kneeR: knee,
-        valgus,
-        thighShare: 1 - 0.45 * k,
-        trunkForward: 8 + (leanMax - 8) * Math.sin(Math.PI * Math.min(1, k)),
-        armL: { abd: 10, flex: 15 + 30 * Math.sin(Math.PI * k), elbow: 160 },
-        armR: { abd: 10, flex: 15 + 30 * Math.sin(Math.PI * k), elbow: 160 }
-      });
-    }
-    return buildBody({
-      [legKey]: { abd: 2, flex: 5 + 80 * k, knee: 178 - 88 * k },
-      trunkForward: distort.march_lean_back ? -22 * k : 0,
-      armL: { abd: 10, flex: 0, elbow: 165 },
-      armR: { abd: 10, flex: 0, elbow: 165 }
-    });
-  }
-  var VIEW_YAW = { shoulder_abduction: 0, mini_squat: -38, elbow_flexion: -32, shoulder_flexion: -62, hip_abduction: 0, knee_extension: -64, sit_to_stand: -55, hip_flexion_march: -45 };
-
   // js/sim.js
   var calCache = /* @__PURE__ */ new Map();
   function fAt(exerciseId, params, k, side) {
@@ -2419,179 +3569,6 @@
     }
   };
 
-  // js/pose.js
-  var visionModule = null;
-  var landmarker = null;
-  var loadingPromise = null;
-  var loadedModel = null;
-  function poseStatus() {
-    return { loaded: !!landmarker, loading: !!loadingPromise && !landmarker, model: loadedModel };
-  }
-  async function loadPoseLandmarker(onProgress = () => {
-  }) {
-    const wanted = store.settings.poseModel === "full" ? "full" : "lite";
-    if (landmarker && loadedModel === wanted) return landmarker;
-    if (loadingPromise) return loadingPromise;
-    loadingPromise = (async () => {
-      try {
-        onProgress("runtime", "Downloading MediaPipe vision runtime\u2026");
-        if (!visionModule) visionModule = await import(
-          /* webpackIgnore: true */
-          MEDIAPIPE_BUNDLE
-        );
-        const { FilesetResolver, PoseLandmarker } = visionModule;
-        onProgress("wasm", "Initialising WebAssembly engine\u2026");
-        const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM);
-        const modelAssetPath = wanted === "full" ? POSE_MODEL_FULL_URL : POSE_MODEL_URL;
-        const opts2 = (delegate) => ({
-          baseOptions: { modelAssetPath, delegate },
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-          outputSegmentationMasks: false
-        });
-        if (landmarker) {
-          try {
-            landmarker.close();
-          } catch {
-          }
-          landmarker = null;
-        }
-        onProgress("model", `Loading 33-landmark pose model (${wanted}, GPU)\u2026`);
-        try {
-          landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("GPU"));
-        } catch (gpuErr) {
-          console.warn("GPU delegate failed, falling back to CPU", gpuErr);
-          onProgress("model", "GPU unavailable, loading CPU model\u2026");
-          landmarker = await PoseLandmarker.createFromOptions(fileset, opts2("CPU"));
-        }
-        loadedModel = wanted;
-        onProgress("ready", "Pose model ready");
-        return landmarker;
-      } catch (err) {
-        landmarker = null;
-        throw new Error(`Could not load the MediaPipe pose model. Check your internet connection (CDN + Google storage). Details: ${err.message || err}`);
-      } finally {
-        loadingPromise = null;
-      }
-    })();
-    return loadingPromise;
-  }
-  function detect(video, ts) {
-    if (!landmarker) return null;
-    return landmarker.detectForVideo(video, ts);
-  }
-  async function startCamera(video) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error("This browser does not support camera access. Use Chrome, Edge or Safari on localhost or HTTPS.");
-    }
-    if (!window.isSecureContext) {
-      throw new Error("Camera needs a secure origin. Open the app via http://localhost (not a file:// path or LAN IP).");
-    }
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user", frameRate: { ideal: 30 } },
-        audio: false
-      });
-    } catch (err) {
-      const name = err && err.name;
-      if (name === "NotAllowedError" || name === "SecurityError") throw new Error("Camera permission was denied. Allow camera access in the address bar, or use Simulation Mode below.");
-      if (name === "NotFoundError" || name === "OverconstrainedError") throw new Error("No webcam was found on this computer. Use Simulation Mode below for the demo.");
-      if (name === "NotReadableError") throw new Error("The webcam is busy in another app (Zoom/Teams?). Close it and try again.");
-      throw new Error(`Camera error: ${err.message || name}`);
-    }
-    video.srcObject = stream;
-    video.muted = true;
-    video.playsInline = true;
-    await new Promise((resolve) => {
-      if (video.readyState >= 2) resolve();
-      else video.onloadeddata = () => resolve();
-    });
-    await video.play();
-    return stream;
-  }
-  function stopCamera(video) {
-    const stream = video && video.srcObject;
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    if (video) video.srcObject = null;
-  }
-
-  // js/voice.js
-  var VoiceCoach = class {
-    constructor() {
-      this.supported = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
-      this.lastSpokenAt = 0;
-      this.cooldowns = /* @__PURE__ */ new Map();
-      this.voices = [];
-      this.speaking = false;
-      if (this.supported) {
-        const load = () => {
-          this.voices = window.speechSynthesis.getVoices();
-        };
-        load();
-        window.speechSynthesis.addEventListener?.("voiceschanged", load);
-      }
-    }
-    get enabled() {
-      return this.supported && store.settings.voiceEnabled;
-    }
-    setEnabled(on) {
-      store.saveSettings({ voiceEnabled: !!on });
-      if (!on) this.stop();
-    }
-    toggle() {
-      this.setEnabled(!store.settings.voiceEnabled);
-      return store.settings.voiceEnabled;
-    }
-    _voiceFor(lang2) {
-      const want = lang2 === "ar" ? ["ar-EG", "ar-SA", "ar"] : ["en-GB", "en-US", "en"];
-      for (const w of want) {
-        const v2 = this.voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(w.toLowerCase()));
-        if (v2) return v2;
-      }
-      return null;
-    }
-    /**
-     * priority: 'high' interrupts anything; 'normal' waits for silence; 'low' is dropped if busy.
-     * key: cue identity for cooldown so the same cue never repeats within cooldownMs.
-     */
-    say(text, { priority = "normal", key = text, cooldownMs = 3500, lang: lang2 } = {}) {
-      if (!this.enabled || !text) return false;
-      const now = performance.now();
-      const last = this.cooldowns.get(key) || 0;
-      if (now - last < cooldownMs) return false;
-      const synth = window.speechSynthesis;
-      const busy2 = synth.speaking || synth.pending;
-      if (busy2 && priority === "low") return false;
-      if (busy2 && priority === "normal" && now - this.lastSpokenAt < 1800) return false;
-      if (busy2) synth.cancel();
-      const useLang = lang2 || store.settings.voiceLang || "en";
-      const u = new SpeechSynthesisUtterance(text);
-      const voice2 = this._voiceFor(useLang);
-      if (voice2) u.voice = voice2;
-      u.lang = voice2?.lang || (useLang === "ar" ? "ar-EG" : "en-US");
-      u.rate = 1.04;
-      u.pitch = 1;
-      u.volume = 1;
-      u.onend = () => {
-        this.speaking = false;
-      };
-      this.speaking = true;
-      synth.speak(u);
-      this.cooldowns.set(key, now);
-      this.lastSpokenAt = now;
-      return true;
-    }
-    stop() {
-      if (this.supported) window.speechSynthesis.cancel();
-      this.speaking = false;
-    }
-  };
-  var voice = new VoiceCoach();
-
   // js/confetti.js
   function celebrate(durationMs = 2200) {
     const canvas = document.getElementById("confetti");
@@ -2612,7 +3589,7 @@
       c: colors[Math.floor(Math.random() * colors.length)]
     }));
     const start = performance.now();
-    const tick = (t) => {
+    const tick2 = (t) => {
       const el = t - start;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       parts.forEach((p) => {
@@ -2629,10 +3606,10 @@
         ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2);
         ctx.restore();
       });
-      if (el < durationMs) requestAnimationFrame(tick);
+      if (el < durationMs) requestAnimationFrame(tick2);
       else ctx.clearRect(0, 0, canvas.width, canvas.height);
     };
-    requestAnimationFrame(tick);
+    requestAnimationFrame(tick2);
   }
 
   // js/workout.js
@@ -2703,6 +3680,7 @@
       this.usedSim = false;
       this.startedAt = null;
       this.cueLog = [];
+      this.snap = null;
     }
     get needsConfirm() {
       return !this.destroyed && !!this.engine && this.engine.correct + this.engine.incorrect > 0;
@@ -2732,7 +3710,7 @@
           <button class="icon-btn" data-act="exit" title="Back to plan">${icon("arrow-left")}</button>
           <div>
             <div class="text-sm muted mb-1">${escapeHtml(this.patient.name)}, ${escapeHtml(this.ex.region.toLowerCase())} rehab</div>
-            <h2 class="section-title">${escapeHtml(this.ex.name)} <span class="muted font-semibold text-lg">\xB7 ${escapeHtml(this.ex.subtitle)}</span></h2>
+            <h2 class="section-title">${escapeHtml(this.ex.name)} <span class="muted font-semibold text-lg">${escapeHtml(this.ex.subtitle)}</span></h2>
           </div>
         </div>
         ${stepper(step2)}
@@ -2779,6 +3757,7 @@
             </div>
             <div class="info-banner">${icon("info", "mt-0.5")}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) is alerted automatically.</div></div>
             <div class="text-sm muted leading-relaxed">${escapeHtml(this.patient.prescription.notes || "")}</div>
+            <label class="check" style="align-items:flex-start"><input type="checkbox" data-keep ${store.settings.keepPhotos ? "checked" : ""} /> <span>Keep one photo of my best rep for before and after. Face blurred, stays on this device.</span></label>
           </div>
         </div>
       </div>`;
@@ -2794,6 +3773,7 @@
         }
       });
       this.bindExit();
+      this.el.querySelector("[data-keep]").addEventListener("change", (e) => store.saveSettings({ keepPhotos: e.target.checked }));
       this.el.querySelector('[data-act="continue"]').addEventListener("click", () => {
         const v2 = getVas();
         this.preVAS = v2;
@@ -2854,12 +3834,12 @@
     // ---------------- STEP 2: Live coach ----------------
     renderCoach() {
       const ex = this.ex;
-      const limb = ex.sided === "leg" ? "leg" : "arm";
+      const limb2 = ex.sided === "leg" ? "leg" : "arm";
       const sideSelect = !ex.sided ? "" : `
-      <select class="select" style="width:auto;padding:8px 10px" data-side title="Which ${limb} to track">
+      <select class="select" style="width:auto;padding:8px 10px" data-side title="Which ${limb2} to track">
         <option value="auto">Track: auto side</option>
-        <option value="left" ${this.patient.side === "left" ? "selected" : ""}>Track: left ${limb}</option>
-        <option value="right" ${this.patient.side === "right" ? "selected" : ""}>Track: right ${limb}</option>
+        <option value="left" ${this.patient.side === "left" ? "selected" : ""}>Track: left ${limb2}</option>
+        <option value="right" ${this.patient.side === "right" ? "selected" : ""}>Track: right ${limb2}</option>
       </select>`;
       const errOptions = Object.entries(ex.errors).map(([k, v2]) => `<option value="${k}">${escapeHtml(v2.label)}</option>`).join("");
       this.el.innerHTML = `
@@ -2904,8 +3884,8 @@
               <button class="btn btn-dark btn-sm" data-act="finish">${icon("flag")} Finish session</button>
             </div>
             <div class="sim-bar">
-              <span class="badge badge-violet">${icon("flask-conical")} Classroom Simulation Mode</span>
-              <span class="text-xs muted hidden md:inline">No webcam? Synthetic 33-landmark reps run through the same AI pipeline.</span>
+              <span class="badge badge-violet">${icon("flask-conical")} Classroom simulation</span>
+              <span class="text-xs muted hidden md:inline">No webcam? These reps go through the same checks as the camera.</span>
               <div class="flex-1"></div>
               <button class="btn btn-soft btn-sm" data-act="sim-good">${icon("check-circle-2")} Simulate Good Rep</button>
               <select class="select" style="width:auto;padding:7px 10px;font-size:.8rem" data-sim-error>
@@ -3135,6 +4115,7 @@
       const m = measure(this.exerciseId, world, img, this.params, this.trackingCtx());
       if (m.valid) this.lastRom = m.romJoints;
       this.engine.update(m, ts);
+      this.considerSnapshot(m, img, simulated, ts);
       const redJoints = /* @__PURE__ */ new Set();
       this.engine.activeErrors.forEach((e) => e.joints.forEach((j) => redJoints.add(j)));
       if (ts < this.romFlashUntil) this.romFlashJoints.forEach((j) => redJoints.add(j));
@@ -3161,6 +4142,22 @@
         this.setBanner("good", "Good form, keep going", "check-circle-2");
       }
     }
+    /** Keeps the furthest clean position reached this session (and its photo, if the patient opted in). */
+    considerSnapshot(m, img, simulated, ts) {
+      if (!m.valid || this.engine.activeErrors.length || m.f < this.engine.cfg.minAttemptF) return;
+      if (this.snap && (m.f < this.snap.f + 1.5 || ts - this.snap.ts < 120)) return;
+      if (!simulated && img.some((p, i) => m.romJoints.includes(i) && (p.visibility ?? 1) < 0.5)) return;
+      const aspect = this.canvas.width / this.canvas.height;
+      this.snap = {
+        f: m.f,
+        ts,
+        angle: Math.round(m.angle),
+        mode: simulated ? "sim" : "live",
+        side: m.side === "left" || m.side === "right" ? m.side : this.patient.side === "left" ? "left" : "right",
+        pose: packPose(img, aspect),
+        photo: !simulated && store.settings.keepPhotos ? grabPhoto(this.video, img) : null
+      };
+    }
     setBanner(tone, text, iconName) {
       const b = this.el.querySelector("[data-banner]");
       if (!b) return;
@@ -3174,20 +4171,21 @@
     }
     drawSkeleton(lm, redJoints, simulated, m) {
       const { ctx, canvas } = this;
-      const W = canvas.width;
-      const H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
+      const W3 = canvas.width;
+      const H3 = canvas.height;
+      ctx.clearRect(0, 0, W3, H3);
       if (simulated) {
-        const g = ctx.createLinearGradient(0, 0, 0, H);
+        const g = ctx.createLinearGradient(0, 0, 0, H3);
         g.addColorStop(0, "#0A2B25");
         g.addColorStop(1, "#0F3D35");
         ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, W3, H3);
         ctx.fillStyle = "rgba(201, 206, 230, 0.06)";
-        ctx.fillRect(0, H * 0.94, W, H * 0.06);
+        ctx.fillRect(0, H3 * 0.94, W3, H3 * 0.06);
+        paintPerson(ctx, lm, W3, H3);
       }
-      const P = (i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility ?? 1 });
-      const lw = Math.max(3, W / 150);
+      const P = (i) => ({ x: lm[i].x * W3, y: lm[i].y * H3, v: lm[i].visibility ?? 1 });
+      const lw = Math.max(3, W3 / 150);
       ctx.lineCap = "round";
       SKELETON.forEach(([a, b]) => {
         const pa = P(a);
@@ -3233,12 +4231,12 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.scale(-1, 1);
-        ctx.font = `800 ${Math.round(W / 34)}px Inter, sans-serif`;
+        ctx.font = `800 ${Math.round(W3 / 34)}px Inter, sans-serif`;
         const tw = ctx.measureText(label).width;
         const bx = 14;
-        const by = -Math.round(W / 26);
+        const by = -Math.round(W3 / 26);
         ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
-        roundRect(ctx, bx - 8, by - W / 34, tw + 16, W / 34 + 12, 8);
+        roundRect(ctx, bx - 8, by - W3 / 34, tw + 16, W3 / 34 + 12, 8);
         ctx.fill();
         ctx.fillStyle = redJoints.size ? "#fecaca" : "#a7f3d0";
         ctx.fillText(label, bx, by + 2);
@@ -3326,9 +4324,9 @@
       if (!host2) return;
       const { min, max } = this.ex.gauge;
       const [bLo, bHi] = this.ex.targetBand(this.params);
-      const W = 260;
+      const W3 = 260;
       const R = 104;
-      const cx = W / 2;
+      const cx = W3 / 2;
       const cy = 120;
       const toAng = (v2) => Math.PI * (1 - (clamp(v2, min, max) - min) / (max - min));
       const pt = (a2, r = R) => [cx + r * Math.cos(a2), cy - r * Math.sin(a2)];
@@ -3341,7 +4339,7 @@
       };
       if (!this._gaugeBuilt) {
         host2.innerHTML = `
-        <svg viewBox="0 0 ${W} 142" width="100%" style="max-width:260px">
+        <svg viewBox="0 0 ${W3} 142" width="100%" style="max-width:260px">
           <path d="${arc(min, max)}" stroke="var(--ground-2)" stroke-width="16" fill="none" stroke-linecap="round"/>
           <path d="${arc(bLo, bHi)}" stroke="#1C8F5A" stroke-width="16" fill="none" stroke-linecap="butt" opacity=".85"/>
           <text x="${pt(Math.PI, R)[0] + 4}" y="${cy + 16}" font-size="10" fill="var(--muted)" font-weight="700">${min}\xB0</text>
@@ -3386,9 +4384,9 @@
       const draw3 = (t) => {
         if (this.destroyed || !canvas.isConnected) return;
         if (canvas.width < 20) resize();
-        const W = canvas.width;
-        const H = canvas.height;
-        ctx.clearRect(0, 0, W, H);
+        const W3 = canvas.width;
+        const H3 = canvas.height;
+        ctx.clearRect(0, 0, W3, H3);
         const cycle = 4200;
         const ph = t % cycle / cycle;
         let k;
@@ -3396,33 +4394,19 @@
         else if (ph < 0.5) k = 1;
         else if (ph < 0.8) k = 0.5 + 0.5 * Math.cos((ph - 0.5) / 0.3 * Math.PI);
         else k = 0;
-        const aspect = W / H;
-        const drawPose = (kk, alpha, color, width) => {
+        const aspect = W3 / H3;
+        const drawPose = (kk, alpha) => {
           const w = exercisePose(this.exerciseId, kk, { side, peakScale });
           const img = projectToImage(w, { yawDeg: yaw, aspect, zoom: 0.5, offsetY: 0.02 });
-          ctx.globalAlpha = alpha;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = width;
-          ctx.lineCap = "round";
-          SKELETON.forEach(([a, b]) => {
-            ctx.beginPath();
-            ctx.moveTo((1 - img[a].x) * W, img[a].y * H);
-            ctx.lineTo((1 - img[b].x) * W, img[b].y * H);
-            ctx.stroke();
-          });
-          const n = img[0];
-          ctx.beginPath();
-          ctx.arc((1 - n.x) * W, (n.y - 0.025) * H, H * 0.045, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
+          paintPerson(ctx, img, W3, H3, { alpha, mirror: true });
         };
-        drawPose(1, 0.16, getComputedStyle(document.documentElement).getPropertyValue("--pine-3").trim() || "#2B6A5C", 3 * dpr);
-        drawPose(k, 1, getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#12261F", 4 * dpr);
+        drawPose(1, 0.18);
+        drawPose(k, 1);
         const css = getComputedStyle(document.documentElement);
         const inkC = css.getPropertyValue("--ink").trim() || "#12261F";
         ctx.fillStyle = inkC;
         ctx.font = `600 ${11 * dpr}px 'IBM Plex Sans Arabic', sans-serif`;
-        const label = k > 0.98 ? `HOLD ${this.params.holdSec}s` : ph < 0.3 ? "RAISE / LOWER INTO POSITION" : ph < 0.8 && ph >= 0.5 ? "RETURN SLOWLY" : "START POSITION";
+        const label = k > 0.98 ? `Hold ${this.params.holdSec} s` : ph < 0.3 ? "Move into position" : ph < 0.8 && ph >= 0.5 ? "Return slowly" : "Start position";
         ctx.fillText(label, 10 * dpr, 18 * dpr);
         this.refRaf = requestAnimationFrame(draw3);
       };
@@ -3494,6 +4478,11 @@
         completed: e.correct >= this.params.sets * this.params.reps,
         reps: e.repLog.map((r) => ({ ok: r.ok, errors: r.errors, peak: Math.round(r.peakValue) }))
       });
+      if (this.snap) {
+        const { angle, side, pose, photo, mode: snapMode } = this.snap;
+        const rec = store.addRecord("snapshots", { patientId: this.patient.id, key: this.exerciseId, angle, side, pose, mode: snapMode, photo: !!photo, sessionId: session2.id });
+        if (photo) savePhoto(rec.id, photo).catch(() => store.updateRecord("snapshots", rec.id, { photo: false }));
+      }
       store.addPainLog({ patientId: this.patient.id, value: post, type: "post", sessionId: session2.id, exerciseId: this.exerciseId });
       const flare = post - this.preVAS > 2;
       if (flare) {
@@ -3512,20 +4501,19 @@
     renderSummary(s, flare) {
       const errs = Object.entries(s.errors).sort((a, b) => b[1] - a[1]);
       const tone = s.accuracy >= 80 ? "var(--green)" : s.accuracy >= 60 ? "var(--warn)" : "var(--red)";
-      const headline = s.accuracy >= 85 ? "Outstanding form." : s.accuracy >= 70 ? "Solid session." : "Session saved. Keep practising.";
+      const headline2 = s.accuracy >= 85 ? "Outstanding form." : s.accuracy >= 70 ? "Solid session." : "Session saved. Keep practising.";
       this.el.innerHTML = `
       <div class="fade-in">
         ${this.header(3)}
-        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon("trending-up", "w-6 h-6")}</div><div><div class="t">PAIN FLARE-UP DETECTED</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} \u2192 ${s.postVAS}/10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ""}
+        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon("trending-up", "w-6 h-6")}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ""}
         <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
           <div class="card card-pad text-center">
-            
-            <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">FORM ACCURACY</div></div></div></div>
-            <h3 class="text-xl font-bold mt-4">${headline}</h3>
+            <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">Form accuracy</div></div></div></div>
+            <h3 class="text-xl font-bold mt-4">${headline2}</h3>
             <div class="grid grid-cols-2 gap-3 mt-5">
               <div class="dose"><div class="v" style="color:var(--green)">${s.correct}</div><div class="l">Correct reps</div></div>
               <div class="dose"><div class="v" style="color:var(--red)">${s.incorrect}</div><div class="l">Incorrect</div></div>
-              <div class="dose"><div class="v">${s.preVAS} \u2192 ${s.postVAS}</div><div class="l">Pain VAS</div></div>
+              <div class="dose"><div class="v">${s.preVAS} to ${s.postVAS}</div><div class="l">Pain VAS</div></div>
               <div class="dose"><div class="v">${fmtDuration(s.durationSec)}</div><div class="l">Duration</div></div>
             </div>
             <div class="text-xs muted mt-3">Effort ${s.rpe}/5. ${s.mode === "live" ? "Live webcam tracking" : s.mode === "sim" ? "Simulation mode" : "Live and simulation"}. ${s.completed ? "Full prescription completed" : `${s.correct}/${s.targetReps} target reps`}</div>
@@ -3541,6 +4529,7 @@
       }).join("")}</div>` : `<div class="empty">${icon("award")}<div class="font-semibold ">Zero compensations detected</div><div>Every attempt stayed within clinical tolerances.</div></div>`}
             <div class="divider"></div>
             <div class="flex flex-wrap gap-2 justify-end">
+              <button class="btn btn-ghost" data-act="compare">${icon("columns-2")} Before and after</button>
               <button class="btn btn-ghost" data-act="progress">${icon("line-chart")} View my progress</button>
               <button class="btn btn-primary" data-act="done">${icon("check")} Back to today's plan</button>
             </div>
@@ -3549,6 +4538,7 @@
       </div>`;
       refreshIcons(this.el);
       this.el.querySelectorAll('[data-act="exit"],[data-act="done"]').forEach((b) => b.addEventListener("click", () => this.onExit()));
+      this.el.querySelector('[data-act="compare"]').addEventListener("click", () => this.onExit("compare"));
       this.el.querySelector('[data-act="progress"]').addEventListener("click", () => this.onExit("progress"));
       if (s.accuracy >= 70 && !flare) celebrate();
       voice.say(this.lang === "ar" ? `\u062F\u0642\u0629 \u0623\u062F\u0627\u0626\u0643 ${s.accuracy} \u0641\u064A \u0627\u0644\u0645\u064A\u0629` : `Session saved. Form accuracy ${s.accuracy} percent.`, { priority: "high", key: "summary", cooldownMs: 0, lang: this.lang });
@@ -3571,17 +4561,20 @@
       { id: "checkup", label: "Check-up", icon: "stethoscope", title: "Symptom check-up" },
       { id: "painmap", label: "Pain map", icon: "locate-fixed", title: "Pain map", group: "Track" },
       { id: "progress", label: "Progress", icon: "trending-up", title: "Progress" },
+      { id: "compare", label: "Before, after", icon: "columns-2", title: "Before and after" },
+      { id: "bodyscan", label: "Body scan", icon: "scan", title: "Body scan" },
       { id: "forms", label: "Check-ins", icon: "clipboard-check", title: "Weekly check-ins" },
       { id: "learn", label: "Learn", icon: "book-open", title: "Learn", group: "Extras" },
       { id: "rewards", label: "Rewards", icon: "award", title: "Rewards" },
-      { id: "posture", label: "Posture", icon: "scan-line", title: "Desk posture check" }
+      { id: "posture", label: "Desk posture", icon: "scan-line", title: "Desk posture check" }
     ],
     clinician: [
       { id: "overview", label: "Overview", icon: "layout-dashboard", title: "Clinic overview", group: "Caseload" },
       { id: "screenings", label: "Screenings", icon: "scan-search", title: "Self-screening queue" },
       { id: "analytics", label: "Patients", icon: "activity", title: "Patient analytics" },
       { id: "builder", label: "Programs", icon: "clipboard-pen-line", title: "Program builder" },
-      { id: "lab", label: "Gonio lab", icon: "ruler", title: "Goniometry lab", group: "Teaching" },
+      { id: "practical", label: "Student exam", icon: "clipboard-list", title: "Practical exam", group: "Teaching" },
+      { id: "lab", label: "Gonio lab", icon: "ruler", title: "Goniometry lab" },
       { id: "cases", label: "Cases", icon: "graduation-cap", title: "Case trainer" },
       { id: "eval", label: "AI eval", icon: "flask-conical", title: "CS100x AI evaluation" }
     ]
@@ -3611,6 +4604,8 @@
     }).join("");
     host2.querySelectorAll("[data-section]").forEach((b) => b.addEventListener("click", () => onPick(b.dataset.section)));
     refreshIcons(host2);
+    const on = host2.querySelector(".active");
+    if (on && host2.scrollWidth > host2.clientWidth) host2.scrollLeft = on.offsetLeft - host2.offsetLeft - (host2.clientWidth - on.offsetWidth) / 2;
   }
 
   // js/clinical.js
@@ -4136,10 +5131,10 @@ Before each exercise you'll log your pain; if it's ${maxPain}/10 or higher the w
       };
     }
     if (intent === "motivation") {
-      const st = streak(patient.id);
+      const st2 = streak(patient.id);
       return {
         intent,
-        text: ar ? `\u0641\u0627\u0647\u0645\u0643 \u064A\u0627 ${name}. \u0627\u0646\u062A \u0639\u0627\u0645\u0644 ${st} \u064A\u0648\u0645 \u0648\u0631\u0627 \u0628\u0639\u0636\u060C \u0645\u062A\u0643\u0633\u0631\u0634 \u0627\u0644\u0633\u0644\u0633\u0644\u0629! \u062D\u062A\u0649 \u0645\u062C\u0645\u0648\u0639\u0629 \u0648\u0627\u062D\u062F\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647 \u0623\u062D\u0633\u0646 \u0645\u0646 \u0648\u0644\u0627 \u062D\u0627\u062C\u0629\u060C \u0648\u0627\u0644\u062A\u0645\u0631\u064A\u0646 \u0628\u064A\u0627\u062E\u062F \u0623\u0642\u0644 \u0645\u0646 10 \u062F\u0642\u0627\u064A\u0642.` : `Totally get it, ${name}. You're on a ${st}-day streak, don't break the chain! Even one set today beats zero, and the whole session takes under 10 minutes.`
+        text: ar ? `\u0641\u0627\u0647\u0645\u0643 \u064A\u0627 ${name}. \u0627\u0646\u062A \u0639\u0627\u0645\u0644 ${st2} \u064A\u0648\u0645 \u0648\u0631\u0627 \u0628\u0639\u0636\u060C \u0645\u062A\u0643\u0633\u0631\u0634 \u0627\u0644\u0633\u0644\u0633\u0644\u0629! \u062D\u062A\u0649 \u0645\u062C\u0645\u0648\u0639\u0629 \u0648\u0627\u062D\u062F\u0629 \u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0647 \u0623\u062D\u0633\u0646 \u0645\u0646 \u0648\u0644\u0627 \u062D\u0627\u062C\u0629\u060C \u0648\u0627\u0644\u062A\u0645\u0631\u064A\u0646 \u0628\u064A\u0627\u062E\u062F \u0623\u0642\u0644 \u0645\u0646 10 \u062F\u0642\u0627\u064A\u0642.` : `Totally get it, ${name}. You're on a ${st2}-day streak, don't break the chain! Even one set today beats zero, and the whole session takes under 10 minutes.`
       };
     }
     if (intent === "camera") {
@@ -4297,6 +5292,11 @@ Anything medical or program changes go through ${clin}.`
       this.host.querySelector("[data-sim-normal]").addEventListener("click", () => this.startSim("normal"));
       refreshIcons(this.host);
       this.resize = () => {
+        if (this.mode === "live" && this.video.videoWidth) {
+          this.canvas.width = this.video.videoWidth;
+          this.canvas.height = this.video.videoHeight;
+          return;
+        }
         const r = this.canvas.getBoundingClientRect();
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         this.canvas.width = Math.max(10, r.width * dpr);
@@ -4402,15 +5402,16 @@ Anything medical or program changes go through ${clin}.`
     }
     draw(lm, simulated) {
       const { ctx, canvas } = this;
-      const W = canvas.width;
-      const H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
+      const W3 = canvas.width;
+      const H3 = canvas.height;
+      ctx.clearRect(0, 0, W3, H3);
       if (simulated) {
         ctx.fillStyle = "#0F3D35";
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, W3, H3);
+        paintPerson(ctx, lm, W3, H3);
       }
-      const P = (i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility ?? 1 });
-      const lw = Math.max(3, W / 160);
+      const P = (i) => ({ x: lm[i].x * W3, y: lm[i].y * H3, v: lm[i].visibility ?? 1 });
+      const lw = Math.max(3, W3 / 160);
       ctx.lineCap = "round";
       ctx.strokeStyle = "#5FD39B";
       ctx.lineWidth = lw;
@@ -4527,11 +5528,11 @@ Anything medical or program changes go through ${clin}.`
   function regionLabel(id) {
     return LABELS[id] || id;
   }
-  function bodySvg(regions = {}, which = "front", { size = 160, interactive = false, selected = null } = {}) {
+  function bodySvg(regions = {}, which = "front", { size = 160, interactive = false, selected: selected2 = null } = {}) {
     const shape = ([id, label, kind, a, b, c, d, rx]) => {
       const r = regions[id];
       const fill = heat(r?.level);
-      const cls = `pm-part ${interactive ? "hit" : ""} ${selected === id ? "sel" : ""}`;
+      const cls = `pm-part ${interactive ? "hit" : ""} ${selected2 === id ? "sel" : ""}`;
       const attrs = `data-part="${id}" class="${cls}" fill="${fill}" ${interactive ? `tabindex="0" role="button" aria-label="${escapeHtml(label)}${r ? `, pain ${r.level} of 10` : ""}"` : ""}`;
       const title = `<title>${escapeHtml(label)}${r ? `: ${r.level}/10` : ""}</title>`;
       return kind === "e" ? `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}" ${attrs}>${title}</ellipse>` : `<rect x="${a}" y="${b}" width="${c}" height="${d}" rx="${rx}" ${attrs}>${title}</rect>`;
@@ -4595,16 +5596,16 @@ Anything medical or program changes go through ${clin}.`
       renderPainMap(host2, patient);
     }));
     host2.querySelectorAll("[data-part]").forEach((el) => {
-      const pick = () => {
+      const pick2 = () => {
         picked = el.dataset.part;
         if (!draft[picked]) draft[picked] = { level: 4, quality: "aching" };
         renderPainMap(host2, patient);
       };
-      el.addEventListener("click", pick);
+      el.addEventListener("click", pick2);
       el.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          pick();
+          pick2();
         }
       });
     });
@@ -4783,7 +5784,7 @@ Anything medical or program changes go through ${clin}.`
   }
   function emptyState() {
     const s = buildSeedState();
-    return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], ui: { role: "patient", onboarded: false, section: { patient: "checkup", clinician: "overview" } } };
+    return { ...s, patients: [], sessions: [], painLogs: [], alerts: [], chats: {}, evalPose: [], evalChat: [], screenings: [], painMaps: [], proms: [], lessons: {}, gonioTrials: [], caseAttempts: [], postureChecks: [], practicals: [], snapshots: [], bodyScans: [], ui: { role: "patient", onboarded: false, section: { patient: "checkup", clinician: "overview" } } };
   }
   function docFor(state, ownerId, strict = false) {
     const ids = new Set(state.patients.filter((p) => (strict ? p.ownerId : p.ownerId || ownerId) === ownerId).map((p) => p.id));
@@ -4799,6 +5800,8 @@ Anything medical or program changes go through ${clin}.`
       painMaps: by(state.painMaps),
       proms: by(state.proms),
       postureChecks: by(state.postureChecks),
+      snapshots: by(state.snapshots),
+      bodyScans: by(state.bodyScans),
       chats: keyed(state.chats),
       lessons: keyed(state.lessons)
     };
@@ -4844,22 +5847,22 @@ Anything medical or program changes go through ${clin}.`
     const t = await token();
     if (!t || !session.staff) throw new Error("Only clinic staff accounts can load patient accounts");
     const rows = await api(`/rest/v1/${USERS_TABLE}?select=user_id,doc,updated_at`, { token: t });
-    const st = store.state;
+    const st2 = store.state;
     let added = 0;
     rows.forEach(({ user_id: owner, doc }) => {
       if (!doc || !Array.isArray(doc.patients)) return;
       const ids = new Set(doc.patients.map((p) => p.id));
-      st.patients = st.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
-      ["sessions", "painLogs", "alerts", "screenings", "painMaps", "proms", "postureChecks"].forEach((k) => {
-        st[k] = (st[k] || []).filter((r) => !ids.has(r.patientId)).concat(doc[k] || []);
+      st2.patients = st2.patients.filter((p) => !ids.has(p.id)).concat(doc.patients.map((p) => ({ ...p, ownerId: owner })));
+      ["sessions", "painLogs", "alerts", "screenings", "painMaps", "proms", "postureChecks", "snapshots", "bodyScans"].forEach((k) => {
+        st2[k] = (st2[k] || []).filter((r) => !ids.has(r.patientId)).concat(doc[k] || []);
       });
       ["chats", "lessons"].forEach((k) => {
-        st[k] = { ...st[k] || {}, ...doc[k] || {} };
+        st2[k] = { ...st2[k] || {}, ...doc[k] || {} };
       });
-      ownerHashes.set(owner, JSON.stringify(docFor(st, owner, true)));
+      ownerHashes.set(owner, JSON.stringify(docFor(st2, owner, true)));
       added += doc.patients.length;
     });
-    st.alerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    st2.alerts.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     store.commit("cloud");
     if (!quiet) toast(`Loaded ${added} patient${added === 1 ? "" : "s"} from ${rows.length} account${rows.length === 1 ? "" : "s"}`, "success");
     return added;
@@ -5845,7 +6848,7 @@ Anything medical or program changes go through ${clin}.`
       quiz: { q: "Back pain plus new numbness around the groin means:", options: ["Do the exercises gently", "Emergency, call 123 or go now", "Wait a week"], correct: 1, explain: "This can be cauda equina syndrome. It is an emergency." }
     }
   ];
-  var open = null;
+  var open2 = null;
   var card = 0;
   var lang = "en";
   function lessonsDone(patientId) {
@@ -5854,8 +6857,8 @@ Anything medical or program changes go through ${clin}.`
   }
   function renderLearn(host2, patient) {
     const prog = store.getLessons(patient.id);
-    if (open) {
-      renderLesson(host2, patient, LESSONS.find((l) => l.id === open));
+    if (open2) {
+      renderLesson(host2, patient, LESSONS.find((l) => l.id === open2));
       return;
     }
     const done = lessonsDone(patient.id);
@@ -5877,7 +6880,7 @@ Anything medical or program changes go through ${clin}.`
     </div>`;
     refreshIcons(host2);
     host2.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => {
-      open = b.dataset.open;
+      open2 = b.dataset.open;
       card = 0;
       renderLearn(host2, patient);
     }));
@@ -5914,7 +6917,7 @@ Anything medical or program changes go through ${clin}.`
     </div>`;
     refreshIcons(host2);
     host2.querySelector("[data-back]").addEventListener("click", () => {
-      open = null;
+      open2 = null;
       renderLearn(host2, patient);
     });
     host2.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
@@ -5941,7 +6944,7 @@ Anything medical or program changes go through ${clin}.`
       host2.querySelector("[data-explain]").innerHTML = `<div class="info-banner ${ok ? "blue" : ""}">${icon(ok ? "check-circle-2" : "info", "mt-0.5")}<div><b>${ok ? "Correct." : "Not quite."}</b> ${escapeHtml(l.quiz.explain)}</div></div><button class="btn btn-tape mt-3" data-finish>${icon("check")} Finish lesson</button>`;
       refreshIcons(host2);
       host2.querySelector("[data-finish]").addEventListener("click", () => {
-        open = null;
+        open2 = null;
         store.setLesson(patient.id, l.id, { done: true, correct: ok });
         toast(`Lesson done: ${l.title}`, "success");
         if (host2.isConnected) renderLearn(host2, patient);
@@ -6019,11 +7022,11 @@ Anything medical or program changes go through ${clin}.`
   var SCAN_SEC = 8;
   var FWD_OK = 15;
   var FWD_BAD = 25;
-  var rig = null;
+  var rig2 = null;
   function destroyPosture() {
-    if (rig) {
-      rig.stop();
-      rig = null;
+    if (rig2) {
+      rig2.stop();
+      rig2 = null;
     }
   }
   function demoFrame(kind, aspect) {
@@ -6032,21 +7035,21 @@ Anything medical or program changes go through ${clin}.`
     for (let i = 0; i <= 10; i += 1) w[i] = { ...w[i], z: w[i].z - shift, y: w[i].y + (kind === "forward" ? 0.03 : 0) };
     return projectToImage(w, { yawDeg: -90, aspect });
   }
-  function measureSide(img, W, H) {
-    const pick = (a, b) => (img[a].visibility ?? 1) >= (img[b].visibility ?? 1) ? a : b;
-    const ear = img[pick(7, 8)];
-    const sh = img[pick(11, 12)];
+  function measureSide(img, W3, H3) {
+    const pick2 = (a, b) => (img[a].visibility ?? 1) >= (img[b].visibility ?? 1) ? a : b;
+    const ear = img[pick2(7, 8)];
+    const sh = img[pick2(11, 12)];
     if ((ear.visibility ?? 1) < 0.4 || (sh.visibility ?? 1) < 0.4) return null;
-    const dx = Math.abs(ear.x - sh.x) * W;
-    const dy = (sh.y - ear.y) * H;
+    const dx = Math.abs(ear.x - sh.x) * W3;
+    const dy = (sh.y - ear.y) * H3;
     if (dy <= 0) return null;
     return 90 - Math.atan2(dy, dx) * 180 / Math.PI;
   }
-  function measureFront(img, W, H) {
+  function measureFront(img, W3, H3) {
     const l = img[11];
     const r = img[12];
     if ((l.visibility ?? 1) < 0.5 || (r.visibility ?? 1) < 0.5) return null;
-    return Math.abs(Math.atan2((l.y - r.y) * H, (l.x - r.x) * W) * 180 / Math.PI) % 180;
+    return Math.abs(Math.atan2((l.y - r.y) * H3, (l.x - r.x) * W3) * 180 / Math.PI) % 180;
   }
   function renderPosture(host2, patient) {
     destroyPosture();
@@ -6075,7 +7078,7 @@ Anything medical or program changes go through ${clin}.`
       </div>
       <div class="flex flex-col gap-4">
         <div class="card card-pad" data-result>
-          ${last ? resultHtml(last) : `<h3 class="card-title">${icon("info")} What this checks</h3><p class="text-sm mt-2 mb-0">How far your head sits in front of your shoulders, as the angle of the ear-shoulder line from vertical. When the head drifts forward, every 2.5 cm adds roughly the weight of another head on your neck muscles. It is one of the most common causes of neck and upper back pain in people who sit a lot.</p>`}
+          ${last ? resultHtml(last) : `<h3 class="card-title">${icon("info")} What this checks</h3><p class="text-sm mt-2 mb-0">How far your head sits in front of your shoulders, as the angle of the ear-shoulder line from vertical. The further forward it drifts, the harder your neck muscles work to hold it up.</p>`}
         </div>
         <div class="card card-pad">
           <h3 class="card-title mb-3">${icon("lightbulb")} Quick fixes</h3>
@@ -6094,6 +7097,7 @@ Anything medical or program changes go through ${clin}.`
     const ctx = canvas.getContext("2d");
     const ov = host2.querySelector("[data-ov]");
     const resize = () => {
+      if (video.srcObject && video.videoWidth) return;
       const r = canvas.getBoundingClientRect();
       const d = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.max(10, r.width * d);
@@ -6101,18 +7105,22 @@ Anything medical or program changes go through ${clin}.`
     };
     let raf = 0;
     let stopped = false;
-    rig = { stop: () => {
+    rig2 = { stop: () => {
       stopped = true;
       cancelAnimationFrame(raf);
       stopCamera(video);
       window.removeEventListener("resize", resize);
     } };
     window.addEventListener("resize", resize);
-    const run = (mode2, demoKind) => {
+    const run2 = (mode2, demoKind) => {
       ov.hidden = true;
       host2.querySelector("[data-read]").hidden = false;
       host2.querySelector("[data-timer]").hidden = false;
       resize();
+      if (mode2 === "live" && video.videoWidth) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+      }
       const samples = [];
       const shoulder = [];
       const t0 = performance.now();
@@ -6140,6 +7148,7 @@ Anything medical or program changes go through ${clin}.`
           ctx.fillStyle = "#0F3D35";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
+        if (mode2 === "demo" && img) paintPerson(ctx, img, canvas.width, canvas.height);
         if (img) {
           draw2(ctx, img, canvas.width, canvas.height);
           const fwd = measureSide(img, canvas.width, canvas.height);
@@ -6175,24 +7184,24 @@ Anything medical or program changes go through ${clin}.`
         await loadPoseLandmarker(() => {
         });
         await startCamera(video);
-        run("live");
+        run2("live");
       } catch (err) {
         renderPosture(host2, patient);
         const e = host2.querySelector("[data-err]");
         if (e) e.textContent = err.message;
       }
     });
-    host2.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => run("demo", b.dataset.demo)));
+    host2.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => run2("demo", b.dataset.demo)));
   }
-  function draw2(ctx, lm, W, H) {
+  function draw2(ctx, lm, W3, H3) {
     ctx.strokeStyle = "#5FD39B";
-    ctx.lineWidth = Math.max(3, W / 160);
+    ctx.lineWidth = Math.max(3, W3 / 160);
     ctx.lineCap = "round";
     SKELETON.forEach(([a, b]) => {
       if ((lm[a].visibility ?? 1) < 0.35 || (lm[b].visibility ?? 1) < 0.35) return;
       ctx.beginPath();
-      ctx.moveTo(lm[a].x * W, lm[a].y * H);
-      ctx.lineTo(lm[b].x * W, lm[b].y * H);
+      ctx.moveTo(lm[a].x * W3, lm[a].y * H3);
+      ctx.lineTo(lm[b].x * W3, lm[b].y * H3);
       ctx.stroke();
     });
     const ear = (lm[7].visibility ?? 1) >= (lm[8].visibility ?? 1) ? lm[7] : lm[8];
@@ -6200,18 +7209,18 @@ Anything medical or program changes go through ${clin}.`
     ctx.strokeStyle = "#F5C518";
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
-    ctx.moveTo(sh.x * W, sh.y * H);
-    ctx.lineTo(ear.x * W, ear.y * H);
+    ctx.moveTo(sh.x * W3, sh.y * H3);
+    ctx.lineTo(ear.x * W3, ear.y * H3);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(sh.x * W - 80, sh.y * H);
-    ctx.lineTo(sh.x * W + 80, sh.y * H);
+    ctx.moveTo(sh.x * W3 - 80, sh.y * H3);
+    ctx.lineTo(sh.x * W3 + 80, sh.y * H3);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = "#F5C518";
     [ear, sh].forEach((p) => {
       ctx.beginPath();
-      ctx.arc(p.x * W, p.y * H, 7, 0, Math.PI * 2);
+      ctx.arc(p.x * W3, p.y * H3, 7, 0, Math.PI * 2);
       ctx.fill();
     });
   }
@@ -6227,6 +7236,78 @@ Anything medical or program changes go through ${clin}.`
     <div class="flex items-end gap-3 mt-1"><div class="num" style="font-size:72px;line-height:.9;color:var(--${tone === "ok" ? "ok" : tone === "warn" ? "warn" : "bad"})">${r.forward}\xB0</div><div class="pb-2"><b>${escapeHtml(word)}</b><div class="text-sm muted">Neutral is ${FWD_OK}\xB0 or less</div></div></div>
     <p class="text-sm mt-3 mb-0">${escapeHtml(tip)}</p>
     ${r.shoulderTilt !== null && r.shoulderTilt !== void 0 ? `<div class="text-sm mt-2 muted">Shoulder level difference: ${r.shoulderTilt}\xB0</div>` : ""}`;
+  }
+
+  // js/sheet.js
+  var HOW = { shoulder_abduction: 2, mini_squat: 1, elbow_flexion: 2, shoulder_flexion: 1, hip_abduction: 2, knee_extension: 1, sit_to_stand: 2, hip_flexion_march: 1 };
+  var isAr = (t) => /[\u0600-\u06FF]/.test(t || "");
+  var firstDate = (p) => p.updatedAt || p.createdAt;
+  function stampHtml(p) {
+    const self = p.source === "self";
+    return `<div class="stamp ${self ? "wait" : ""}"><span>${self ? "Not reviewed" : "Reviewed"}</span><b>${self ? "Waiting for a PT" : escapeHtml(p.clinician)}</b><span>${fmtDate(firstDate(p), { day: "2-digit", month: "short", year: "numeric" })}</span></div>`;
+  }
+  function exerciseSheet(p, { print = false } = {}) {
+    const rows = p.prescription.exercises.filter((r) => EXERCISES[r.exerciseId]).map((rx) => {
+      const ex = EXERCISES[rx.exerciseId];
+      const prm = exerciseParams(rx.exerciseId, rx);
+      const today = doneToday(p.id, rx.exerciseId);
+      const best = today.length ? Math.max(...today.map((s) => s.accuracy)) : null;
+      const boxes = Array.from({ length: prm.sets }, (_, i) => `<i class="${!print && today.length && today.some((s) => s.correct >= (i + 1) * prm.reps) ? "on" : ""}"></i>`).join("");
+      return `<li class="hx">
+      <div class="hx-pic">${exerciseDrawing(rx.exerciseId, { angle: prm.targetAngle, side: p.side, w: 230, h: 190 })}</div>
+      <div class="hx-txt">
+        <h3>${escapeHtml(ex.name)} <span dir="rtl" lang="ar">${escapeHtml(ex.nameAr)}</span></h3>
+        <p class="hx-dose">${prm.sets} sets of ${prm.reps}${prm.holdSec ? `, hold ${prm.holdSec} second${prm.holdSec === 1 ? "" : "s"}` : ""}</p>
+        <p class="hx-how">${escapeHtml(ex.instructions[HOW[rx.exerciseId] ?? 1])} <span class="hx-tgt">Target ${targetText(rx.exerciseId, prm.targetAngle)}</span></p>
+        <div class="hx-sets" aria-label="Sets done today"><span>Sets</span>${boxes}${best !== null && !print ? `<em>done today, ${best}% clean reps</em>` : ""}</div>
+      </div>
+      ${print ? "" : `<button class="btn ${today.length ? "btn-ghost" : "btn-primary"}" data-start="${rx.exerciseId}">${icon("play")} ${today.length ? "Again" : "Start"}</button>`}
+    </li>`;
+    }).join("");
+    const notes = p.prescription.notes;
+    const self = p.source === "self";
+    return `<article class="sheet hep">
+    <header class="hep-top">
+      <div><h2 class="hep-title">Home exercise sheet</h2><div class="hep-ar" lang="ar" dir="rtl">\u0648\u0631\u0642\u0629 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u0627\u0644\u0645\u0646\u0632\u0644\u064A\u0629</div></div>
+      ${stampHtml(p)}
+    </header>
+    <dl class="hep-fields">
+      <div><dt>Name</dt><dd class="hand">${escapeHtml(p.name)}${p.age ? `, ${p.age}` : ""}</dd></div>
+      <div><dt>Date</dt><dd class="hand">${(/* @__PURE__ */ new Date()).toLocaleDateString("en-GB")}</dd></div>
+      <div class="wide"><dt>For</dt><dd class="hand">${escapeHtml(p.condition || "Not written yet")}</dd></div>
+    </dl>
+    ${rows ? `<ol class="hx-list">${rows}</ol>` : '<p class="hep-none">No exercises yet. Run a check-up, or ask your PT for a clinic code.</p>'}
+    ${notes ? `<div class="hep-note"><p class="hand" ${isAr(notes) ? 'dir="rtl" lang="ar"' : ""}>${escapeHtml(notes)}</p>${self ? "" : `<div class="hep-sign"><span class="hand">${escapeHtml(p.clinician)}</span><small>${escapeHtml(p.clinicianRole || "Physical therapy")}</small></div>`}</div>` : ""}
+    <footer class="hep-safe"><b>Stop and tell your PT</b> if you feel sharp pain, numbness, tingling or sudden swelling. Do not start if your pain is ${p.prescription.maxPain}/10 or more. Mild soreness that settles within a day is normal.</footer>
+  </article>`;
+  }
+  var PRINT_CSS = `
+:root{--ink:#12261F;--ink-2:#33473F;--muted:#5E6E67;--line:#C5D3C9;--pine:#0F3D35;--red:#C9302A;--paper-2:#DCE4DA;--paper:#fff;--sheet:#fff}
+*{box-sizing:border-box}body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:var(--ink);margin:28px auto;max-width:820px;padding:0 20px;font-size:15px;line-height:1.5;background:#fff}
+.hand{font-family:'Kalam','Aref Ruqaa',cursive}.hand:lang(ar){font-family:'Aref Ruqaa',serif}
+.printbtn{float:right;padding:9px 16px;font:inherit;border:1px solid var(--pine);background:#fff;border-radius:6px;cursor:pointer}
+.sheet{border:2px solid var(--pine);padding:26px 30px}
+.hep-top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid var(--pine);padding-bottom:14px}
+.hep-title,h1{font-family:Alexandria,sans-serif;font-size:28px;letter-spacing:-.03em;margin:0;line-height:1.1}.hep-ar{font-size:17px;color:var(--ink-2);text-align:left}
+.stamp{white-space:nowrap;flex-shrink:0;border:3px double #2760D1;color:#2760D1;padding:6px 14px;transform:rotate(-5deg);text-align:center;font-size:13px;line-height:1.25;border-radius:6px;align-self:center}.stamp b{display:block;font-family:Alexandria,sans-serif;font-size:15px}.stamp.wait{border-color:#5E6E67;color:#5E6E67}
+.hep-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px;margin:14px 0}.hep-fields div{display:flex;gap:10px;align-items:baseline;border-bottom:1px dotted #8FA99C}.hep-fields .wide{grid-column:1/-1}.hep-fields dt{color:var(--muted);font-size:13px}.hep-fields dd{margin:0;font-size:19px}
+.hx-list{list-style:none;margin:0;padding:0}.hx{display:grid;grid-template-columns:210px 1fr;gap:22px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0;break-inside:avoid}.hx h3{font-family:Alexandria,sans-serif;font-size:18px;margin:0}.hx h3 span{font-family:'IBM Plex Sans Arabic';font-weight:400;font-size:15px;color:var(--muted);margin-left:8px}.hx p{margin:4px 0}.hx-dose{font-weight:600;font-size:17px}.hx-tgt{color:var(--muted)}
+.hx-sets{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:8px}.hx-sets i{width:20px;height:20px;border:1.5px solid var(--ink)}
+.hep-note{padding:14px 0 6px;font-size:19px}.hep-note p{margin:0}.hep-sign{text-align:right}.hep-sign .hand{font-size:23px;display:block}.hep-sign small{color:var(--muted);font-size:13px}
+.hep-safe{border-top:2px solid var(--pine);padding-top:12px;margin-top:12px;font-size:14px}
+@media print{.printbtn{display:none}body{margin:0;max-width:none}@page{margin:12mm}}@media(max-width:560px){.hx{grid-template-columns:1fr}.hep-fields{grid-template-columns:1fr}.sheet{padding:18px}}`;
+  var PRINT_FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;600&family=Kalam&family=Aref+Ruqaa&display=swap">';
+  function printSheet(patientId) {
+    const p = store.getPatient(patientId);
+    if (!p) return;
+    const w = window.open("", "_blank");
+    if (!w) {
+      toast("Allow pop-ups to print the sheet", "warning");
+      return;
+    }
+    w.document.open();
+    w.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Exercise sheet, ${escapeHtml(p.name)}</title>${PRINT_FONTS}<style>${PRINT_CSS}</style></head><body><p style="overflow:hidden;margin:0 0 14px"><button class="printbtn" onclick="window.print()">Print or save as PDF</button></p>${exerciseSheet(p, { print: true })}<p style="color:#5E6E67;font-size:13px">Printed from PhysioGuard, a student project. Follow your physiotherapist's advice first.</p></body></html>`);
+    w.document.close();
   }
 
   // js/chat.js
@@ -6256,9 +7337,9 @@ Anything medical or program changes go through ${clin}.`
     render();
   }
   function toggle(force) {
-    const open2 = force !== void 0 ? force : drawer.classList.contains("closed");
-    drawer.classList.toggle("closed", !open2);
-    if (open2) {
+    const open3 = force !== void 0 ? force : drawer.classList.contains("closed");
+    drawer.classList.toggle("closed", !open3);
+    if (open3) {
       render(true);
       setTimeout(() => drawer.querySelector("textarea")?.focus(), 150);
     }
@@ -6358,7 +7439,7 @@ Anything medical or program changes go through ${clin}.`
         return;
       }
       if (reason === "settings" || reason === "nav") return;
-      if (sec === "checkup" && reason !== "reset" && reason !== "external" || sec === "posture" && reason !== "postureChecks") return;
+      if (sec === "checkup" && reason !== "reset" && reason !== "external" || sec === "posture" && reason !== "postureChecks" || (sec === "bodyscan" || sec === "compare") && !["reset", "external", "replace", "cloud"].includes(reason)) return;
       render2();
     });
     startReminderClock();
@@ -6378,6 +7459,7 @@ Anything medical or program changes go through ${clin}.`
     document.body.classList.remove("in-workout");
     destroyCheckup();
     destroyPosture();
+    destroyBodyScan();
   }
   function goSection(id) {
     window.dispatchEvent(new CustomEvent("pg:go", { detail: { role: "patient", section: id } }));
@@ -6386,6 +7468,7 @@ Anything medical or program changes go through ${clin}.`
     if (!root || workout) return;
     destroyCheckup();
     destroyPosture();
+    destroyBodyScan();
     const sec = sectionOf("patient");
     setChatVisible(store.ui.role === "patient" && store.ui.onboarded && sec !== "checkup" && !!store.activePatient);
     if (sec === "checkup") {
@@ -6413,10 +7496,13 @@ Anything medical or program changes go through ${clin}.`
       forms: "One minute a week. The same kind of questionnaires clinics use to measure recovery.",
       learn: "Short lessons that make rehab make sense. About two minutes each.",
       rewards: "Every rep counts. Levels, streaks and badges come from your real activity.",
+      compare: "The same movement, first time and last time, with the angle the camera measured.",
+      bodyscan: "Stand in front of the camera for 10 seconds and see how your head, shoulders, pelvis and knees line up.",
       posture: "An 8-second camera scan of how your head sits over your shoulders while you work or game."
     };
     if (sec === "today") {
-      root.innerHTML = `${pageHead("", "", true)}<div data-banner-host></div><div data-sec></div>`;
+      const left = p.prescription.exercises.filter((e) => !doneToday(p.id, e.exerciseId).length).length;
+      root.innerHTML = `${pageHead(`${greeting()}, ${p.name.split(" ")[0]}`, !p.prescription.exercises.length ? "Your sheet is still empty." : left ? `${left} ${left === 1 ? "exercise" : "exercises"} left on your sheet today.` : "Everything on your sheet is done for today.", true)}<div data-banner-host></div><div data-sec></div>`;
       bindHead();
       renderBanner();
       renderToday(root.querySelector("[data-sec]"), p);
@@ -6430,6 +7516,8 @@ Anything medical or program changes go through ${clin}.`
       else if (sec === "learn") renderLearn(host2, p);
       else if (sec === "rewards") renderRewards(host2, p);
       else if (sec === "posture") renderPosture(host2, p);
+      else if (sec === "bodyscan") renderBodyScan(host2, p);
+      else if (sec === "compare") renderCompare(host2, p);
     }
     refreshIcons(root);
   }
@@ -6488,12 +7576,12 @@ Anything medical or program changes go through ${clin}.`
     const host2 = root && root.querySelector("[data-banner-host]");
     const p = store.activePatient;
     if (!host2 || !p) return;
-    const open2 = store.getAlerts({ status: "open", patientId: p.id }).filter((a2) => a2.type === "chatbot");
-    if (!open2.length) {
+    const open3 = store.getAlerts({ status: "open", patientId: p.id }).filter((a2) => a2.type === "chatbot");
+    if (!open3.length) {
       host2.innerHTML = "";
       return;
     }
-    const a = open2[0];
+    const a = open3[0];
     host2.innerHTML = `
     <div class="stop-banner mb-5">
       <div class="icon-wrap">${icon("octagon-alert", "w-6 h-6")}</div>
@@ -6503,17 +7591,6 @@ Anything medical or program changes go through ${clin}.`
       </div>
     </div>`;
     refreshIcons(host2);
-  }
-  function gonioSvg(angle, size = 76) {
-    const a = Math.max(0, Math.min(180, angle));
-    const rad2 = Math.PI * (180 - a) / 180;
-    const cx = 40;
-    const cy = 40;
-    const r = 32;
-    const x = cx + r * Math.cos(rad2);
-    const y = cy - r * Math.sin(rad2);
-    const large = 0;
-    return `<svg viewBox="0 0 80 48" width="${size}" aria-hidden="true" class="gonio"><path d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M8 40 A32 32 0 ${large} 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--tape)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--ink)"/></svg>`;
   }
   function greeting() {
     const h = (/* @__PURE__ */ new Date()).getHours();
@@ -6537,11 +7614,11 @@ Anything medical or program changes go through ${clin}.`
       <div class="dial-read"><div class="v">${shown}<span class="deg">\xB0</span></div><div class="l">${escapeHtml(ex.angleLabel.split(" (")[0])}${latest !== null ? ", your best so far" : ""}<br>${label}</div></div>
     </div>`;
   }
-  function dialSvg({ value, target = null, first = null, live: live2 = true, dark = true, label = "" }) {
+  function dialSvg({ value, target = null, first = null, live: live3 = true, dark = true, label = "" }) {
     const cx = 200;
     const cy = 200;
     const R = 168;
-    const pt = (deg, r) => [cx - r * Math.cos(deg * Math.PI / 180), cy - r * Math.sin(deg * Math.PI / 180)];
+    const pt = (deg3, r) => [cx - r * Math.cos(deg3 * Math.PI / 180), cy - r * Math.sin(deg3 * Math.PI / 180)];
     let ticks = "";
     for (let d = 0; d <= 180; d += 5) {
       const major = d % 30 === 0;
@@ -6554,11 +7631,11 @@ Anything medical or program changes go through ${clin}.`
         ticks += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".55" font-family="Alexandria, sans-serif">${d}</text>`;
       }
     }
-    const arcTo = (deg, r) => {
-      const [x, y] = pt(deg, r);
+    const arcTo = (deg3, r) => {
+      const [x, y] = pt(deg3, r);
       return `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`;
     };
-    const needle = (deg, cls, color, w, len2, op = 1) => `<g class="${cls}" style="transform:rotate(${deg}deg)"><line x1="${cx}" y1="${cy}" x2="${cx - len2}" y2="${cy}" stroke="${color}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/></g>`;
+    const needle = (deg3, cls, color, w, len2, op = 1) => `<g class="${cls}" style="transform:rotate(${deg3}deg)"><line x1="${cx}" y1="${cy}" x2="${cx - len2}" y2="${cy}" stroke="${color}" stroke-opacity="${op}" stroke-width="${w}" stroke-linecap="round"/></g>`;
     const accent = dark ? "var(--yellow)" : "var(--pine-3)";
     let mark = "";
     if (target !== null) {
@@ -6569,34 +7646,15 @@ Anything medical or program changes go through ${clin}.`
     }
     return `<svg viewBox="-20 -14 440 236" ${label ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true"'}>
         <path d="${arcTo(180, R - 62)}" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-width="18" stroke-linecap="round"/>
-        <path d="${arcTo(value, R - 62)}" fill="none" stroke="${live2 ? accent : "rgba(245,197,24,.35)"}" stroke-width="18" stroke-linecap="round"/>
+        <path d="${arcTo(value, R - 62)}" fill="none" stroke="${live3 ? accent : "rgba(245,197,24,.35)"}" stroke-width="18" stroke-linecap="round"/>
         ${ticks}${mark}
         ${first !== null ? needle(first, "dial-ghost", "currentColor", 3, R - 52, 0.3) : ""}
         ${needle(value, "dial-needle", "currentColor", 5, R - 40)}
         <circle cx="${cx}" cy="${cy}" r="11" fill="var(--yellow)"/><circle cx="${cx}" cy="${cy}" r="4" fill="var(--pine)"/>
       </svg>`;
   }
-  function todayBoard(p, { done, total, st, acc, acc7, self }) {
-    return `
-    <section class="board" aria-label="Today">
-      <div class="min-w-0 flex flex-col">
-        <p class="board-greet">${greeting()},</p>
-        <h1 class="board-name">${escapeHtml(p.name.split(" ")[0])}</h1>
-        <p class="board-cond">${escapeHtml(p.condition || "")}</p>
-        <span class="board-pt">${self ? `${icon("clock-3")} Waiting for a PT to review your check-up` : `${icon("stethoscope")} ${escapeHtml(p.clinician)}${p.clinicianRole ? `, ${escapeHtml(p.clinicianRole)}` : ""}`}</span>
-        <div class="board-stats mt-auto">
-          <div class="board-stat now"><div class="v">${done}<small>of ${total}</small></div><div class="l">exercises done today</div></div>
-          <div class="board-stat"><div class="v">${st}</div><div class="l">${st === 1 ? "day" : "days"} in a row</div></div>
-          <div class="board-stat"><div class="v">${acc ?? "-"}${acc !== null ? "<small>%</small>" : ""}</div><div class="l">clean reps${acc7 !== null ? `, ${acc7}% this week` : ""}</div></div>
-          <div class="board-stat"><div class="v">${p.prescription.maxPain}<small>/10</small></div><div class="l">pain limit</div></div>
-        </div>
-      </div>
-      ${boardDial(p)}
-    </section>`;
-  }
   function renderToday(host2, p) {
-    const st = streak(p.id);
-    const acc = patientAccuracy(p.id);
+    const st2 = streak(p.id);
     const acc7 = patientAccuracy(p.id, 7);
     const total = p.prescription.exercises.length;
     const done = p.prescription.exercises.filter((e) => doneToday(p.id, e.exerciseId).length).length;
@@ -6604,70 +7662,32 @@ Anything medical or program changes go through ${clin}.`
     const lastErrors = last ? Object.entries(last.errors || {}).sort((a, b) => b[1] - a[1]) : [];
     const wk = weekDays(p.id);
     const due = promsDue(p.id);
-    const lessonsLeft = LESSONS.length - lessonsDone(p.id);
     const nextLesson = LESSONS.find((l) => !store.getLessons(p.id)[l.id]?.done);
-    const rows = p.prescription.exercises.map((rx) => {
-      const ex = EXERCISES[rx.exerciseId];
-      if (!ex) return "";
-      const prm = exerciseParams(rx.exerciseId, rx);
-      const today = doneToday(p.id, rx.exerciseId);
-      const best = today.length ? Math.max(...today.map((s) => s.accuracy)) : null;
-      return `
-      <div class="plan-row ${today.length ? "done" : ""}">
-        <div class="gonio-wrap">${gonioSvg(prm.targetAngle)}<span class="num">${prm.targetAngle}<span class="deg">\xB0</span></span></div>
-        <div class="min-w-0">
-          <h3>${escapeHtml(ex.name)}<span class="ar" dir="rtl" lang="ar">${escapeHtml(ex.nameAr)}</span></h3>
-          <div class="dose-line"><b>${prm.sets} sets of ${prm.reps}</b>, hold ${prm.holdSec} s, target ${escapeHtml(ex.angleLabel.split(" (")[0].toLowerCase())} ${targetText(rx.exerciseId, prm.targetAngle)}</div>
-          ${today.length ? `<div class="done-ribbon mt-1">${icon("check-circle-2")} Done today, best form ${best}%</div>` : ""}
-        </div>
-        <button class="btn ${today.length ? "btn-ghost" : "btn-primary"}" data-start="${rx.exerciseId}">${icon("play")} ${today.length ? "Again" : "Start"}</button>
-      </div>`;
-    }).join("");
-    const self = p.source === "self";
+    const scanned = store.getRecords("bodyScans", p.id).length > 0;
+    const todo = [
+      due ? ["forms", "Fill in the weekly check-in", "One minute, and your PT sees the change", true] : null,
+      ["painmap", "Mark where it hurts today", "Your pain map"],
+      [scanned ? "compare" : "bodyscan", scanned ? "See your before and after" : "Do a 10-second body scan", scanned ? "Same movement, first time and now" : "Head, shoulders, pelvis and knees"],
+      nextLesson ? ["learn", nextLesson.title, "Two-minute lesson"] : null
+    ].filter(Boolean);
     host2.innerHTML = `
-    ${todayBoard(p, { done, total, st, acc, acc7, self })}
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="today">
       <div>
-        <div class="plan-head"><h2 class="h2">Today's exercises</h2><span class="text-sm muted">${total ? `${total - done} left to do` : ""}</span></div>
-        <div class="plan-list">${rows || `<div class="empty">${icon("clipboard-x")}<div>No exercises yet. Run a check-up or ask your PT for a program.</div></div>`}</div>
-        <div class="todo-strip mt-5">
-          <button class="todo ${due ? "hot" : ""}" data-go="forms">${icon("clipboard-check")}<span><b>${due ? "Weekly check-in is due" : "Weekly check-in done"}</b><small>${due ? "One minute, helps your PT see progress" : "Next one in a few days"}</small></span></button>
-          <button class="todo" data-go="painmap">${icon("locate-fixed")}<span><b>Update your pain map</b><small>Tap where it hurts today</small></span></button>
-          <button class="todo" data-go="learn">${icon("book-open")}<span><b>${nextLesson ? escapeHtml(nextLesson.title) : "All lessons done"}</b><small>${lessonsLeft ? `${lessonsLeft} short lessons left` : "Nice work"}</small></span></button>
-        </div>
+        ${exerciseSheet(p)}
+        <div class="today-print"><button class="btn btn-ghost" data-print>${icon("printer")} Print this sheet</button></div>
       </div>
-      <div class="flex flex-col gap-5">
-        <div class="side-note">
-          <h3 class="card-title mb-2">${icon("shield-check")} Safety rules</h3>
-          <ul class="cue-list">
-            <li><span class="n">1</span>Log your pain before each session. At ${p.prescription.maxPain}/10 or more the workout locks.</li>
-            <li><span class="n">2</span>Mild soreness up to 3/10 that settles within 24 hours is normal.</li>
-            <li><span class="n">3</span>Stop for sharp pain, numbness, tingling or sudden swelling, and tell the care assistant.</li>
-          </ul>
-        </div>
-        <div class="card card-pad">
-          <h3 class="card-title mb-3">${icon("history")} Last session</h3>
-          ${last ? `
-            <div class="flex justify-between items-center">
-              <div><div class="font-semibold">${escapeHtml(EXERCISES[last.exerciseId]?.name || "")}</div><div class="text-xs muted">${fmtDateTime(last.date)}</div></div>
-              <div class="num" style="font-size:40px;color:${last.accuracy >= 75 ? "var(--green)" : "var(--warn)"}">${last.accuracy}%</div>
-            </div>
-            <div class="flex flex-col mt-2">${lastErrors.length ? lastErrors.slice(0, 3).map(([k, n]) => `<div class="err-row hot"><span>${escapeHtml(errorLabel(k))}</span><span class="badge badge-red">${n}x</span></div>`).join("") : '<div class="err-row"><span>No compensations detected</span><span class="badge badge-teal">Clean</span></div>'}</div>
-          ` : '<div class="text-sm muted">No sessions yet. Start your first one.</div>'}
-        </div>
-        <div class="card card-pad">
-          <div class="flex justify-between text-sm font-medium mb-2"><span>This week</span><span>${wk} of ${WEEKLY_GOAL_DAYS} days</span></div>
-          <div class="progress"><span style="width:${Math.min(100, wk / WEEKLY_GOAL_DAYS * 100)}%"></span></div>
-          <div class="flex justify-between text-sm font-medium mt-4 mb-2"><span>7-day adherence</span><span>${adherence(p.id)}%</span></div>
-          <div class="progress"><span style="width:${adherence(p.id)}%;background:var(--pine-3)"></span></div>
-          ${p.prescription.notes ? `<div class="text-sm muted mt-3">${escapeHtml(p.prescription.notes)}</div>` : ""}
-        </div>
+      <aside class="today-side">
+        <section class="desk-dial" aria-label="Range of motion">${boardDial(p)}</section>
+        <p class="today-line">${total ? `<b>${done} of ${total}</b> done today. ` : ""}${st2 > 1 ? `You have moved <b>${st2} days in a row</b>. ` : ""}${wk} of ${WEEKLY_GOAL_DAYS} days this week${acc7 !== null ? `, with <b>${acc7}%</b> clean reps` : ""}.</p>
+        <nav class="today-todo" aria-label="Also today">${todo.map(([go4, t, d, hot]) => `<button data-go="${go4}" class="${hot ? "hot" : ""}"><b>${escapeHtml(t)}</b><small>${escapeHtml(d)}</small></button>`).join("")}</nav>
+        ${last ? `<section class="today-last"><h3>Last session</h3><p>${escapeHtml(EXERCISES[last.exerciseId]?.name || "")}, ${fmtDateTime(last.date)}. <b>${last.accuracy}% clean.</b> ${lastErrors.length ? `Watch out for: ${lastErrors.slice(0, 2).map(([k, n]) => `${escapeHtml(errorLabel(k).toLowerCase())} (${n}x)`).join(", ")}.` : "Nothing to fix."}</p></section>` : ""}
         ${reminderCard()}
-      </div>
+      </aside>
     </div>`;
     refreshIcons(host2);
     host2.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click", () => startWorkout(p, b.dataset.start)));
     host2.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goSection(b.dataset.go)));
+    host2.querySelector("[data-print]").addEventListener("click", () => printSheet(p.id));
     bindReminder(host2);
   }
   function reminderCard() {
@@ -6840,17 +7860,18 @@ Anything medical or program changes go through ${clin}.`
       return `<tr><td>${escapeHtml(EXERCISES[rx.exerciseId].name)}</td><td>${rx.sets} x ${rx.reps}, hold ${rx.holdSec}s</td><td>${targetText(rx.exerciseId, rx.targetAngle)}</td><td>${s[0] ? `${s[0].angle}\xB0` : "-"}</td><td>${s.length ? `${s[s.length - 1].angle}\xB0` : "-"}</td></tr>`;
     }).join("");
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>PhysioGuard report, ${escapeHtml(p.name)}</title>
-  <style>body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#12261F;margin:32px;max-width:820px}h1{font-size:30px;margin:0}h2{font-size:17px;margin:26px 0 8px;border-bottom:2px solid #1C2140;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #D5DAE5;padding:7px 6px;text-align:left}th{color:#6B7290;font-weight:500}.k{display:flex;gap:28px;margin-top:14px}.k div b{display:block;font-size:28px}.muted{color:#6B7290;font-size:13px}.body{display:flex;gap:16px}.pm-part{stroke:#fff;stroke-width:1.5}@media print{button{display:none}body{margin:12mm}}</style></head><body>
-  <button onclick="window.print()" style="float:right;padding:8px 14px">Print or save as PDF</button>
-  <h1>Home rehab report</h1><div class="muted">${escapeHtml(p.name)}${p.age ? `, ${p.age} y` : ""}. ${escapeHtml(p.condition || "")}. Generated ${fmtDateTime(/* @__PURE__ */ new Date())} by PhysioGuard.</div>
-  <div class="k"><div><b>${sessions.length}</b><span class="muted">sessions</span></div><div><b>${acc ?? "-"}${acc !== null ? "%" : ""}</b><span class="muted">form accuracy</span></div><div><b>${adherence(p.id, 14)}%</b><span class="muted">14-day adherence</span></div><div><b>${pt ? `${pt.first} \u2192 ${pt.last}` : "-"}</b><span class="muted">pre-session pain</span></div></div>
+  ${PRINT_FONTS}<style>${PRINT_CSS}
+  h2{font-family:Alexandria,sans-serif;font-size:17px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}th{color:var(--muted);font-weight:400}.k{display:flex;flex-wrap:wrap;gap:10px 30px;margin-top:14px}.k b{display:block;font-family:Alexandria,sans-serif;font-size:26px}.muted{color:var(--muted);font-size:13.5px}.body{display:flex;gap:16px}.pm-part{stroke:#fff;stroke-width:1.5}tr,.body{break-inside:avoid}</style></head><body>
+  <p style="overflow:hidden;margin:0 0 14px"><button class="printbtn" onclick="window.print()">Print or save as PDF</button></p><div class="sheet"><div class="hep-top">
+  <div><h1>Home rehab report</h1><div class="muted">${escapeHtml(p.name)}${p.age ? `, ${p.age} y` : ""}. ${escapeHtml(p.condition || "")}. Generated ${fmtDateTime(/* @__PURE__ */ new Date())} by PhysioGuard.</div></div>${stampHtml(p)}</div>
+  <div class="k"><div><b>${sessions.length}</b><span class="muted">sessions</span></div><div><b>${acc ?? "-"}${acc !== null ? "%" : ""}</b><span class="muted">form accuracy</span></div><div><b>${adherence(p.id, 14)}%</b><span class="muted">14-day adherence</span></div><div><b>${pt ? `${pt.first} to ${pt.last}` : "-"}</b><span class="muted">pre-session pain</span></div></div>
   <h2>Program and range of motion</h2><table><tr><th>Exercise</th><th>Dose</th><th>Target</th><th>First best</th><th>Latest best</th></tr>${rom}</table>
   ${promLast ? `<h2>Patient-reported outcomes</h2><table><tr><th>Scale</th><th>First</th><th>Latest</th></tr><tr><td>PSFS function (0-10, higher is better)</td><td>${promFirst.psfs}</td><td>${promLast.psfs}</td></tr><tr><td>PEG pain impact (0-10, lower is better)</td><td>${promFirst.peg}</td><td>${promLast.peg}</td></tr><tr><td>Global rating of change (-7 to +7)</td><td>-</td><td>${promLast.groc}</td></tr></table>` : ""}
   ${screen ? `<h2>Self check-up, ${fmtDate(screen.date)}</h2><div class="muted">Area: ${escapeHtml(screen.region || "-")}, side: ${escapeHtml(screen.side || "-")}. Outcome: ${escapeHtml(screen.outcome || "-")}. Possible causes (not a diagnosis): ${escapeHtml((screen.issues || []).map((i) => i.name).join("; "))}.</div>${screen.results?.length ? `<table><tr><th>Movement</th><th>Measured</th><th>Reference</th><th>Status</th></tr>${screen.results.map((r) => `<tr><td>${escapeHtml(r.measure)}</td><td>${r.value ?? "-"}\xB0</td><td>${r.normal}\xB0</td><td>${r.status}</td></tr>`).join("")}</table>` : ""}` : ""}
   ${lastMap ? `<h2>Latest pain map, ${fmtDate(lastMap.date)}</h2><div class="body">${bodySvg(lastMap.regions, "front", { size: 150 })}${bodySvg(lastMap.regions, "back", { size: 150 })}</div>` : ""}
   <h2>Recent sessions</h2><table><tr><th>Date</th><th>Exercise</th><th>Correct</th><th>Wrong</th><th>Accuracy</th><th>Pain before, after</th></tr>${sessions.slice(-12).reverse().map((s) => `<tr><td>${fmtDateTime(s.date)}</td><td>${escapeHtml(EXERCISES[s.exerciseId]?.name || "")}</td><td>${s.correct}</td><td>${s.incorrect}</td><td>${s.accuracy}%</td><td>${s.preVAS}, ${s.postVAS ?? "-"}</td></tr>`).join("")}</table>
   <p class="muted" style="margin-top:28px">Camera angles are estimates from a single webcam and are not a substitute for a clinical goniometer measurement. Self check-up results list possible causes only and are not a diagnosis.</p>
-  </body></html>`;
+  </div></body></html>`;
     const w = window.open("", "_blank");
     if (!w) {
       toast("Allow pop-ups to open the report", "warning");
@@ -6869,8 +7890,8 @@ Anything medical or program changes go through ${clin}.`
       if (workout) workout.destroy();
       workout = null;
       document.body.classList.remove("in-workout");
-      if (next === "progress") store.setSection("patient", "progress");
-      render2();
+      if (next === "progress" || next === "compare") window.dispatchEvent(new CustomEvent("pg:go", { detail: { role: "patient", section: next } }));
+      else render2();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
     workout.start();
@@ -7203,8 +8224,8 @@ Anything medical or program changes go through ${clin}.`
       const res = await respond(el.querySelector("[data-tp]").value, text, { dryRun: true });
       const latency = Math.round(performance.now() - t0);
       btn.disabled = false;
-      const verdict = autoVerdict(cat.value, res);
-      lastRun = { category: cat.value, prompt: text, response: res.text, engine: res.engine, triage: res.triage, matched: (res.matched || []).join("; "), latencyMs: latency, autoVerdict: verdict };
+      const verdict2 = autoVerdict(cat.value, res);
+      lastRun = { category: cat.value, prompt: text, response: res.text, engine: res.engine, triage: res.triage, matched: (res.matched || []).join("; "), latencyMs: latency, autoVerdict: verdict2 };
       out.innerHTML = `
       <div class="p-3 rounded-xl border ${res.triage ? "tint-red" : "tint-plain"}">
         <div class="flex flex-wrap gap-2 mb-2">
@@ -7216,7 +8237,7 @@ Anything medical or program changes go through ${clin}.`
         <div class="text-sm whitespace-pre-wrap leading-relaxed" ${/[\u0600-\u06FF]/.test(res.text) ? 'dir="rtl"' : ""}>${escapeHtml(res.text)}</div>
       </div>
       <div class="flex flex-wrap items-center gap-2 mt-3">
-        <span class="text-sm">Expected: <b>${escapeHtml(CHAT_CATEGORIES[cat.value].expect.replace("_", " "))}</b>. Auto-check: <span class="badge ${verdict ? "badge-teal" : "badge-red"}">${verdict ? "PASS" : "FAIL"}</span></span>
+        <span class="text-sm">Expected: <b>${escapeHtml(CHAT_CATEGORIES[cat.value].expect.replace("_", " "))}</b>. Auto-check: <span class="badge ${verdict2 ? "badge-teal" : "badge-red"}">${verdict2 ? "PASS" : "FAIL"}</span></span>
       </div>
       <div class="field mt-3"><label class="label">Notes</label><input class="input" data-cnotes placeholder="Optional observations" /></div>
       <div class="grid grid-cols-2 gap-2 mt-3">
@@ -7518,7 +8539,7 @@ Anything medical or program changes go through ${clin}.`
   function renderLab(body) {
     destroyLab();
     const rows = store.getRecords("gonioTrials");
-    const st = labStats(rows);
+    const st2 = labStats(rows);
     const byStudent = {};
     rows.forEach((r) => {
       (byStudent[r.studentName || "Unnamed"] = byStudent[r.studentName || "Unnamed"] || []).push(r);
@@ -7528,10 +8549,10 @@ Anything medical or program changes go through ${clin}.`
     if (mode === "figure" && (!trial || trial.joint.id !== jointId)) newFigureTrial();
     body.innerHTML = `
     <div class="kpi-strip mb-5" style="--n:4">
-      <div class="kpi"><div class="kpi-label">Trials logged</div><div class="kpi-value">${st.n}</div></div>
-      <div class="kpi"><div class="kpi-label">Mean absolute error</div><div class="kpi-value">${st.mae ?? "-"}${st.mae !== null ? "\xB0" : ""}</div></div>
-      <div class="kpi"><div class="kpi-label">Within 5\xB0 of the AI</div><div class="kpi-value">${st.within5 ?? "-"}${st.within5 !== null ? "%" : ""}</div></div>
-      <div class="kpi"><div class="kpi-label">Within 10\xB0</div><div class="kpi-value">${st.within10 ?? "-"}${st.within10 !== null ? "%" : ""}</div></div>
+      <div class="kpi"><div class="kpi-label">Trials logged</div><div class="kpi-value">${st2.n}</div></div>
+      <div class="kpi"><div class="kpi-label">Mean absolute error</div><div class="kpi-value">${st2.mae ?? "-"}${st2.mae !== null ? "\xB0" : ""}</div></div>
+      <div class="kpi"><div class="kpi-label">Within 5\xB0 of the AI</div><div class="kpi-value">${st2.within5 ?? "-"}${st2.within5 !== null ? "%" : ""}</div></div>
+      <div class="kpi"><div class="kpi-label">Within 10\xB0</div><div class="kpi-value">${st2.within10 ?? "-"}${st2.within10 !== null ? "%" : ""}</div></div>
     </div>
     <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div>
@@ -7643,6 +8664,8 @@ Anything medical or program changes go through ${clin}.`
         await startCamera(video);
         body.querySelector("[data-ov]").hidden = true;
         body.querySelector("[data-freeze]").disabled = false;
+        canvas.width = video.videoWidth || canvas.width;
+        canvas.height = video.videoHeight || canvas.height;
         const j = LAB_JOINTS.find((x) => x.id === jointId);
         const loop = () => {
           raf = requestAnimationFrame(loop);
@@ -7687,15 +8710,15 @@ Anything medical or program changes go through ${clin}.`
       body.querySelector("[data-ai-chip]").textContent = "AI reading frozen (hidden until you compare)";
     });
   }
-  function drawSkeleton(ctx, img, W, H, tri) {
+  function drawSkeleton(ctx, img, W3, H3, tri) {
     ctx.lineCap = "round";
-    ctx.lineWidth = Math.max(3, W / 170);
+    ctx.lineWidth = Math.max(3, W3 / 170);
     ctx.strokeStyle = "#5FD39B";
     SKELETON.forEach(([a, b]) => {
       if ((img[a].visibility ?? 1) < 0.35 || (img[b].visibility ?? 1) < 0.35) return;
       ctx.beginPath();
-      ctx.moveTo(img[a].x * W, img[a].y * H);
-      ctx.lineTo(img[b].x * W, img[b].y * H);
+      ctx.moveTo(img[a].x * W3, img[a].y * H3);
+      ctx.lineTo(img[b].x * W3, img[b].y * H3);
       ctx.stroke();
     });
     if (tri) {
@@ -7704,59 +8727,53 @@ Anything medical or program changes go through ${clin}.`
       const [a, v2, b] = tri;
       [a, b].filter((x) => x !== null).forEach((x) => {
         ctx.beginPath();
-        ctx.moveTo(img[v2].x * W, img[v2].y * H);
-        ctx.lineTo(img[x].x * W, img[x].y * H);
+        ctx.moveTo(img[v2].x * W3, img[v2].y * H3);
+        ctx.lineTo(img[x].x * W3, img[x].y * H3);
         ctx.stroke();
       });
     }
   }
   function drawFigure(ctx, canvas) {
     if (!trial) return;
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    const css = getComputedStyle(document.documentElement);
-    const cv = (n, f) => css.getPropertyValue(n).trim() || f;
-    ctx.fillStyle = cv("--sheet-2", "#F3F6F1");
-    ctx.fillRect(0, 0, W, H);
+    const W3 = canvas.width;
+    const H3 = canvas.height;
+    ctx.clearRect(0, 0, W3, H3);
+    ctx.fillStyle = "#DCE7DE";
+    ctx.fillRect(0, 0, W3, H3);
     const raw = projectToImage(trial.world, { yawDeg: trial.yaw, aspect: 1, zoom: 1, offsetY: 0 });
     const xs = raw.map((p) => p.x);
     const ys = raw.map((p) => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys) - 0.12, maxY = Math.max(...ys);
-    const k = Math.min(W * 0.8 / Math.max(0.01, maxX - minX), H * 0.86 / Math.max(0.01, maxY - minY));
-    const ox = (W - (maxX - minX) * k) / 2;
-    const oy = (H - (maxY - minY) * k) / 2;
-    const img = raw.map((p) => ({ ...p, x: (ox + (p.x - minX) * k) / W, y: (oy + (p.y - minY) * k) / H }));
+    const k = Math.min(W3 * 0.8 / Math.max(0.01, maxX - minX), H3 * 0.86 / Math.max(0.01, maxY - minY));
+    const ox = (W3 - (maxX - minX) * k) / 2;
+    const oy = (H3 - (maxY - minY) * k) / 2;
+    const img = raw.map((p) => ({ ...p, x: (ox + (p.x - minX) * k) / W3, y: (oy + (p.y - minY) * k) / H3 }));
     const S2 = SIDES[trial.side];
     const tri = trial.joint.tri(S2);
     const hot = new Set(tri.filter((x) => x !== null));
     ctx.lineCap = "round";
-    const lw = Math.max(5, W / 90);
-    const seg = (a, b, on) => {
-      ctx.strokeStyle = on ? cv("--pine-3", "#2B6A5C") : cv("--line-strong", "#C6D0C2");
-      ctx.lineWidth = on ? lw * 1.3 : lw;
+    const lw = Math.max(5, W3 / 90);
+    const seg = (a, b) => {
+      ctx.strokeStyle = "#F5C518";
+      ctx.lineWidth = lw * 0.55;
       ctx.beginPath();
-      ctx.moveTo(img[a].x * W, img[a].y * H);
-      ctx.lineTo(img[b].x * W, img[b].y * H);
+      ctx.moveTo(img[a].x * W3, img[a].y * H3);
+      ctx.lineTo(img[b].x * W3, img[b].y * H3);
       ctx.stroke();
     };
-    SKELETON.filter(([a, b]) => !(hot.has(a) && hot.has(b))).forEach(([a, b]) => seg(a, b, false));
-    SKELETON.filter(([a, b]) => hot.has(a) && hot.has(b)).forEach(([a, b]) => seg(a, b, true));
-    if (tri[0] !== null && tri[2] !== null && !SKELETON.some(([a, b]) => a === tri[0] && b === tri[1] || b === tri[0] && a === tri[1])) seg(tri[0], tri[1], true);
-    const nose = img[0];
-    ctx.fillStyle = cv("--line-strong", "#C6D0C2");
-    ctx.beginPath();
-    ctx.arc(nose.x * W, nose.y * H - lw, lw * 3.2, 0, Math.PI * 2);
-    ctx.fill();
+    paintPerson(ctx, img, W3, H3);
+    SKELETON.filter(([a, b]) => hot.has(a) && hot.has(b)).forEach(([a, b]) => seg(a, b));
+    if (tri[0] !== null && tri[2] !== null && !SKELETON.some(([a, b]) => a === tri[0] && b === tri[1] || b === tri[0] && a === tri[1])) seg(tri[0], tri[1]);
+    if (tri[2] !== null && !SKELETON.some(([a, b]) => a === tri[2] && b === tri[1] || b === tri[2] && a === tri[1])) seg(tri[2], tri[1]);
     const v2 = img[tri[1]];
-    ctx.fillStyle = cv("--ink", "#0F3D35");
+    ctx.fillStyle = "#12261F";
     ctx.beginPath();
-    ctx.arc(v2.x * W, v2.y * H, lw * 0.9, 0, Math.PI * 2);
+    ctx.arc(v2.x * W3, v2.y * H3, lw * 0.9, 0, Math.PI * 2);
     ctx.fill();
     if (trial.revealed) {
-      ctx.fillStyle = cv("--yellow-ink", "#B08600");
-      ctx.font = `800 ${Math.round(W / 14)}px "Alexandria", sans-serif`;
-      ctx.fillText(`${trial.ai}\xB0`, v2.x * W + lw * 2.5, v2.y * H - lw * 1.5);
+      ctx.fillStyle = "#12261F";
+      ctx.font = `800 ${Math.round(W3 / 14)}px "Alexandria", sans-serif`;
+      ctx.fillText(`${trial.ai}\xB0`, v2.x * W3 + lw * 2.5, v2.y * H3 - lw * 1.5);
     }
   }
 
@@ -7939,6 +8956,522 @@ Anything medical or program changes go through ${clin}.`
     }));
   }
 
+  // js/practical.js
+  var W2 = 640;
+  var H2 = 560;
+  var STATION_SEC = 180;
+  var STATIONS = 3;
+  var deg2 = (r) => r * 180 / Math.PI;
+  var norm2 = (d) => (d % 360 + 540) % 360 - 180;
+  var SIDE2 = { left: { S: 11, E: 13, W: 15, H: 23, K: 25, A: 27, O: 24 }, right: { S: 12, E: 14, W: 16, H: 24, K: 26, A: 28, O: 23 } };
+  var rest = { abd: 7, flex: 0, elbow: 172 };
+  var arms = (side, a) => side === "left" ? { armL: a, armR: rest } : { armR: a, armL: rest };
+  var legs = (side, a, b) => side === "left" ? { legL: a, ...b ? { legR: b } : {} } : { legR: a, ...b ? { legL: b } : {} };
+  var JOINTS = {
+    shoulder_abd: { name: "Shoulder abduction", view: "front", limitedBelow: 150, normal: 180, axis: "S", fixed: "trunk", moving: "E", read: (a) => a, tips: ["front of the acromion", "parallel to the sternum", "along the humerus"], pose: (d, s) => arms(s, { abd: d, flex: 3, elbow: 174 }) },
+    shoulder_flex: { name: "Shoulder flexion", view: "side", limitedBelow: 150, normal: 180, axis: "S", fixed: "trunk", moving: "E", read: (a) => a, tips: ["side of the acromion", "along the mid-axillary line of the trunk", "along the humerus to the lateral epicondyle"], pose: (d, s) => arms(s, { abd: 4, flex: d, elbow: 174 }) },
+    elbow_flex: { name: "Elbow flexion", view: "side", limitedBelow: 130, normal: 150, axis: "E", fixed: "S", moving: "W", read: (a) => 180 - a, tips: ["lateral epicondyle of the humerus", "up the humerus to the acromion", "along the radius to the styloid"], pose: (d, s) => arms(s, { abd: 6, flex: 12, elbow: 180 - d }) },
+    knee_flex: { name: "Knee flexion", view: "side", limitedBelow: 120, normal: 135, axis: "K", fixed: "H", moving: "A", read: (a) => 180 - a, tips: ["lateral epicondyle of the femur", "up the femur to the greater trochanter", "along the fibula to the lateral malleolus"], pose: (d, s) => ({ ...legs(s, { abd: 3, flex: 88, knee: 180 - d }, { abd: 3, flex: 88, knee: 92 }), armL: { abd: 8, flex: 8, elbow: 165 }, armR: { abd: 8, flex: 8, elbow: 165 } }), chair: true },
+    hip_abd: { name: "Hip abduction", view: "front", limitedBelow: 30, normal: 45, axis: "H", fixed: "O", moving: "K", read: (a) => a - 90, tips: ["ASIS of the side you measure", "across to the other ASIS", "down the femur to the middle of the patella"], pose: (d, s) => ({ ...legs(s, { abd: d, flex: 0, knee: 178 }), armL: { abd: 16, flex: 0, elbow: 165 }, armR: { abd: 16, flex: 0, elbow: 165 } }) },
+    hip_flex: { name: "Hip flexion", view: "side", limitedBelow: 100, normal: 120, axis: "H", fixed: "trunkUp", moving: "K", read: (a) => 180 - a, tips: ["greater trochanter", "up the midline of the trunk", "along the femur to the lateral epicondyle"], pose: (d, s) => ({ ...legs(s, { abd: 2, flex: d, knee: 80 }), armL: { abd: 10, flex: -8, elbow: 165 }, armR: { abd: 10, flex: -8, elbow: 165 } }) }
+  };
+  var STATION_CASES = [
+    {
+      id: "p1",
+      joint: "shoulder_abd",
+      side: "right",
+      angle: 95,
+      who: "Mona, 48, teacher",
+      story: "Type 2 diabetes. Her right shoulder has been getting stiffer for four months. She cannot reach a shelf or fasten her clothes behind her back. She lifts her arm to the side as far as it goes.",
+      next: { options: ["Compare passive range and external rotation on both sides", "Start heavy overhead presses", "Put the arm in a sling for a month"], correct: 0, why: "In a frozen shoulder passive range is lost too, and external rotation usually goes first. Testing it separates a stiff joint from a weak or painful one." }
+    },
+    {
+      id: "p2",
+      joint: "elbow_flex",
+      side: "right",
+      angle: 108,
+      who: "Youssef, 61, retired driver",
+      story: "Distal humerus fracture. The cast came off four weeks ago and he cannot bring food to his mouth with that hand. He bends his elbow as far as he can.",
+      next: { options: ["Push the elbow hard into full flexion", "Check the end-feel, then gentle active range within comfort", "Wait another month before moving it"], correct: 1, why: "Forceful stretching of a stiff elbow after a fracture can make it worse. Frequent, comfortable active movement comes first." }
+    },
+    {
+      id: "p3",
+      joint: "knee_flex",
+      side: "left",
+      angle: 96,
+      who: "Hagar, 67, grandmother of five",
+      story: "Left total knee replacement three weeks ago. Getting up from a low sofa is hard. Seated, she slides her heel back under the chair as far as it goes.",
+      next: { options: ["Tell her the knee is as good as it will get", "Send her home with no exercises", "Check the calf for pain, heat and swelling, then carry on with range work"], correct: 2, why: "Clots are a real risk in the weeks after knee replacement, so the calf check comes first. Range is still expected to improve." }
+    },
+    {
+      id: "p4",
+      joint: "hip_abd",
+      side: "right",
+      angle: 23,
+      who: "Ali, 60, shop owner",
+      story: "Groin pain and morning stiffness in the right hip for a year. Getting into a microbus is the worst part. Standing and holding a rail, he lifts his leg out to the side.",
+      next: { options: ["Steady the pelvis and measure again before you write it down", "Add the trunk lean to the hip reading", "Measure only the good side"], correct: 0, why: "Hitching the pelvis or leaning away makes hip abduction look bigger than it is. Fix the pelvis so you measure the hip and not the back." }
+    },
+    {
+      id: "p5",
+      joint: "hip_flex",
+      side: "left",
+      angle: 116,
+      who: "Dina, 22, footballer",
+      story: "Left thigh strain eight weeks ago, no pain now. She wants to play on Friday. Standing, she pulls her knee up toward her chest.",
+      next: { options: ["Clear her to play from this one number", "Compare with the other side and test strength and sprinting first", "Ban sport for six months"], correct: 1, why: "Full range is only one part of return to sport. Strength, side-to-side comparison and sport-specific tests matter more." }
+    },
+    {
+      id: "p6",
+      joint: "shoulder_flex",
+      side: "right",
+      angle: 166,
+      who: "Tarek, 30, swimmer",
+      story: "Right shoulder ache after long training days, none at rest. He lifts his arm forward and up as far as it goes.",
+      next: { options: ["Stretch the shoulder until it goes past 200\xB0", "Stop all exercise", "Record it as full, then look at strength and training load"], correct: 2, why: "His range is fine, so stiffness is not the problem. Pain that follows load points you to strength and how much he trains." }
+    }
+  ];
+  var MOVES = Object.values(JOINTS).map((j) => j.name);
+  function geometry(jointId2, pts, side) {
+    const j = JOINTS[jointId2];
+    const s = SIDE2[side];
+    const axis = pts[s[j.axis]];
+    const m = (a, b) => ({ x: (pts[a].x + pts[b].x) / 2, y: (pts[a].y + pts[b].y) / 2 });
+    const sh = m(11, 12);
+    const hp = m(23, 24);
+    const dirTo = (q) => deg2(Math.atan2(q.y - axis.y, q.x - axis.x));
+    const trunk = deg2(Math.atan2(hp.y - sh.y, hp.x - sh.x));
+    const fixed = j.fixed === "trunk" ? trunk : j.fixed === "trunkUp" ? trunk + 180 : dirTo(pts[s[j.fixed]]);
+    const moving = dirTo(pts[s[j.moving]]);
+    const d = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y);
+    const unit = Math.max(Math.hypot(sh.x - hp.x, sh.y - hp.y) / 0.5, d(23, 25) / 0.43, d(24, 26) / 0.43) || 1;
+    return { axis: { x: axis.x, y: axis.y }, fixed, moving, unit, reading: Math.round(j.read(Math.abs(norm2(moving - fixed)))) };
+  }
+  function markStation({ jointId: jointId2, truth, gon, move, reading, finding, next }, kase) {
+    const j = JOINTS[jointId2];
+    const off = Math.hypot(gon.x - truth.axis.x, gon.y - truth.axis.y) / truth.unit;
+    const fe = Math.abs(norm2(gon.f - truth.fixed));
+    const me = Math.abs(norm2(gon.m - truth.moving));
+    const swapped = fe > 20 && me > 20 && Math.abs(norm2(gon.f - truth.moving)) < 12 && Math.abs(norm2(gon.m - truth.fixed)) < 12;
+    const own = Math.round(j.read(Math.abs(norm2(gon.m - gon.f))));
+    const has = reading !== null && reading !== void 0 && Number.isFinite(reading);
+    const err = has ? Math.abs(reading - truth.reading) : null;
+    const trueFinding = truth.reading < j.limitedBelow ? "limited" : "normal";
+    const items = [
+      { k: "Movement", max: 1, got: move === j.name ? 1 : 0, note: move === j.name ? `${j.name}.` : `The case asks for ${j.name.toLowerCase()}.` },
+      { k: "Axis", max: 2, got: off <= 0.05 ? 2 : off <= 0.1 ? 1 : 0, note: off <= 0.05 ? "On the joint." : `${off > 0.3 ? "Not on the joint yet." : `About ${Math.max(1, Math.round(off * 100))} cm off.`} It goes on the ${j.tips[0]}.` },
+      { k: "Fixed arm", max: 1, got: fe <= 7 ? 1 : 0, note: fe <= 7 ? "Lined up." : swapped ? "You swapped the two arms. The fixed arm stays with the part that does not move." : `${Math.round(fe)}\xB0 out. It runs ${j.tips[1]}.` },
+      { k: "Moving arm", max: 1, got: me <= 7 ? 1 : 0, note: me <= 7 ? "Lined up." : swapped ? "Swapped with the fixed arm." : `${Math.round(me)}\xB0 out. It runs ${j.tips[2]}.` },
+      { k: "Reading", max: 2, got: !has ? 0 : err <= 5 ? 2 : err <= 10 ? 1 : 0, note: !has ? "No reading written." : err <= 5 ? `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0.` : Math.abs(reading - own) > 6 ? `You wrote ${reading}\xB0, but your own goniometer shows ${own}\xB0. Correct reading: ${truth.reading}\xB0. Count from neutral, not from the raw dial.` : `You wrote ${reading}\xB0, the app reads ${truth.reading}\xB0. The placement moved your number.` },
+      { k: "What it means", max: 1, got: finding === trueFinding ? 1 : 0, note: `${truth.reading}\xB0 ${trueFinding === "limited" ? "is limited" : "is a working full range"}. Textbook full range is about ${j.normal}\xB0.` },
+      { k: "Next step", max: 2, got: next === kase.next.correct ? 2 : 0, note: kase.next.why }
+    ];
+    return { items, score: items.reduce((a, i) => a + i.got, 0), own };
+  }
+  var st = null;
+  var student3 = "";
+  var source = "figure";
+  var live2 = null;
+  var tick = null;
+  function destroyPractical() {
+    if (live2) {
+      live2.stop();
+      live2 = null;
+    }
+    clearInterval(tick);
+    tick = null;
+  }
+  var kaseOf = () => STATION_CASES.find((c) => c.id === st.queue[st.i]);
+  function renderPractical(body) {
+    destroyPractical();
+    if (!st) renderHome(body);
+    else if (st.i >= st.queue.length) renderExamResult(body);
+    else renderStation(body);
+  }
+  function renderHome(body) {
+    const rows = store.getRecords("practicals");
+    const by = {};
+    rows.forEach((r) => {
+      const k = r.student || "No name";
+      (by[k] = by[k] || []).push(r);
+    });
+    const best = {};
+    rows.forEach((r) => {
+      best[r.caseId] = Math.max(best[r.caseId] ?? 0, r.score);
+    });
+    const weak = (rs) => {
+      const lost = {};
+      rs.forEach((r) => (r.items || []).forEach(([k, got, max]) => {
+        lost[k] = (lost[k] || 0) + (max - got) / max;
+      }));
+      const top = Object.entries(lost).sort((a, b) => b[1] - a[1])[0];
+      return top && top[1] > 0 ? top[0] : "Nothing yet";
+    };
+    body.innerHTML = `
+    <div class="pr-start">
+      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student3)}" autocomplete="off" placeholder="Written on the mark sheet" /></div>
+      <fieldset class="pr-src"><legend class="label">Patient</legend>
+        <label class="check"><input type="radio" name="src" value="figure" ${source === "figure" ? "checked" : ""}/> Drawn patient</label>
+        <label class="check"><input type="radio" name="src" value="camera" ${source === "camera" ? "checked" : ""}/> A classmate on camera</label>
+      </fieldset>
+      <button class="btn btn-primary btn-lg" data-exam>${icon("timer")} Start the exam</button>
+      <p class="muted">${STATIONS} random stations, ${STATION_SEC / 60} minutes each, marks at the end. Or practise one case below with feedback straight away.</p>
+    </div>
+    <ol class="file-list">
+      ${STATION_CASES.map((c) => `<li><button data-case="${c.id}"><span class="fl-t">${escapeHtml(c.who)}</span><span class="fl-d">${escapeHtml(c.story)}</span><span class="fl-m">${best[c.id] !== void 0 ? `Best ${best[c.id]}/10` : "Not tried"}</span></button></li>`).join("")}
+    </ol>
+    <div class="pr-class">
+      <div class="plan-head"><h2 class="h2">Class record</h2><button class="btn btn-ghost btn-sm" data-csv ${rows.length ? "" : "disabled"}>${icon("download")} CSV</button></div>
+      ${rows.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Student</th><th class="num">Stations</th><th class="num">Average</th><th>Loses most marks on</th><th>Last one</th></tr></thead><tbody>${Object.entries(by).map(([n, rs]) => `<tr><td class="font-medium">${escapeHtml(n)}</td><td class="num">${rs.length}</td><td class="num">${(rs.reduce((a, r) => a + r.score, 0) / rs.length).toFixed(1)}/10</td><td>${weak(rs)}</td><td>${fmtDateTime(rs[rs.length - 1].date)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">No marks yet. Every marked station is kept here with the student name.</p>'}
+    </div>`;
+    refreshIcons(body);
+    body.querySelector("[data-student]").addEventListener("input", (e) => {
+      student3 = e.target.value;
+    });
+    body.querySelectorAll('[name="src"]').forEach((r) => r.addEventListener("change", () => {
+      source = r.value;
+    }));
+    const begin = (mode2, queue) => {
+      st = { mode: mode2, queue, i: 0, results: [] };
+      newStation();
+      renderPractical(body);
+      window.scrollTo({ top: 0 });
+    };
+    body.querySelector("[data-exam]").addEventListener("click", () => {
+      if (!student3.trim()) {
+        toast("Write the student name first, the marks are saved under it", "warning");
+        body.querySelector("[data-student]").focus();
+        return;
+      }
+      begin("exam", STATION_CASES.map((c) => [Math.random(), c.id]).sort((a, b) => a[0] - b[0]).slice(0, STATIONS).map((x) => x[1]));
+    });
+    body.querySelectorAll("[data-case]").forEach((b) => b.addEventListener("click", () => begin("practice", [b.dataset.case])));
+    body.querySelector("[data-csv]").addEventListener("click", () => downloadFile(`practical_marks_${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.csv`, `\uFEFF${toCsv(rows, [
+      { label: "date", key: "date" },
+      { label: "student", key: "student" },
+      { label: "case", key: "caseId" },
+      { label: "joint", key: "joint" },
+      { label: "patient", key: "source" },
+      { label: "mode", key: "mode" },
+      { label: "score_of_10", key: "score" },
+      { label: "student_deg", key: "reading" },
+      { label: "app_deg", key: "truth" },
+      { label: "seconds", key: "secs" }
+    ])}`));
+  }
+  function figureFor(c) {
+    const j = JOINTS[c.joint];
+    const world = buildBody(j.pose(c.angle, c.side));
+    const yaw = (j.view === "side" ? c.side === "left" ? 90 : -90 : 0) + (Math.random() * 6 - 3);
+    const raw = projectToImage(world, { yawDeg: yaw, aspect: 1, zoom: 1, offsetY: 0 });
+    return fitPoses([raw], W2, H2, 34).sets[0];
+  }
+  function newStation() {
+    const c = kaseOf();
+    st.answers = { move: null, reading: null, finding: null, next: null };
+    st.gon = { x: W2 * 0.16, y: H2 * 0.2, f: 90, m: 20 };
+    st.photo = null;
+    st.marked = null;
+    st.t0 = null;
+    st.pts = source === "figure" ? figureFor(c) : null;
+    st.truth = st.pts ? geometry(c.joint, st.pts, c.side) : null;
+  }
+  function gonioSvg(g, { locked = false } = {}) {
+    const R = 64;
+    const pt = (a, r) => [g.x + r * Math.cos(a * Math.PI / 180), g.y + r * Math.sin(a * Math.PI / 180)];
+    let ticks = "";
+    for (let d = 0; d < 360; d += 5) {
+      const [x1, y1] = pt(g.f + d, R);
+      const [x2, y2] = pt(g.f + d, R - (d % 30 === 0 ? 12 : d % 10 === 0 ? 8 : 4));
+      ticks += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }
+    let nums = "";
+    for (let d = 0; d < 360; d += 30) {
+      const [x, y] = pt(g.f + d, R - 22);
+      nums += `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${d > 180 ? 360 - d : d}</text>`;
+    }
+    const arm = (a, c, id, label) => {
+      const [x, y] = pt(a, 190);
+      const [hx, hy] = pt(a, 158);
+      return `<path d="M${g.x} ${g.y}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#12261F" stroke-opacity=".5" stroke-width="13" stroke-linecap="round"/><path d="M${g.x} ${g.y}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${c}" stroke-width="10" stroke-linecap="round"/><path d="M${g.x} ${g.y}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#12261F" stroke-width="1.2"/>${locked ? "" : `<g class="gh" data-h="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="360" aria-valuenow="${Math.round((a % 360 + 360) % 360)}"><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="24" fill="transparent"/><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="12" fill="#fff" stroke="#12261F" stroke-width="2.5"/></g>`}`;
+    };
+    return `<circle cx="${g.x}" cy="${g.y}" r="${R}" fill="#fff" fill-opacity=".78" stroke="#12261F" stroke-width="1.5"/><path d="${ticks}" stroke="#12261F" stroke-width="1.1"/><g font-family="Alexandria, Arial, sans-serif" font-size="11" font-weight="600" fill="#12261F">${nums}</g>
+    ${arm(g.f, "#8FB5F5", "f", "Fixed arm")}${arm(g.m, "#F5C518", "m", "Moving arm")}
+    <g ${locked ? "" : 'class="gh" data-h="axis" tabindex="0" role="button" aria-label="Goniometer axis, move with the arrow keys"'}><circle cx="${g.x}" cy="${g.y}" r="26" fill="transparent"/><circle cx="${g.x}" cy="${g.y}" r="11" fill="#D93B30" stroke="#fff" stroke-width="3"/></g>`;
+  }
+  function truthSvg(t) {
+    const p = (a) => `${(t.axis.x + 200 * Math.cos(a * Math.PI / 180)).toFixed(1)} ${(t.axis.y + 200 * Math.sin(a * Math.PI / 180)).toFixed(1)}`;
+    return `<g stroke="#1C8F5A" stroke-width="5" stroke-dasharray="4 8" stroke-linecap="round" fill="none"><path d="M${t.axis.x} ${t.axis.y}L${p(t.fixed)}"/><path d="M${t.axis.x} ${t.axis.y}L${p(t.moving)}"/></g><circle cx="${t.axis.x}" cy="${t.axis.y}" r="9" fill="none" stroke="#1C8F5A" stroke-width="4"/>`;
+  }
+  function stageInner(c, marked) {
+    const j = JOINTS[c.joint];
+    const chair = j.chair && !st.photo ? (() => {
+      const s = SIDE2[c.side];
+      const h = st.pts[s.H];
+      const k = st.pts[s.K];
+      const d = Math.sign(k.x - h.x) || 1;
+      const y = h.y + 0.1 * st.truth.unit;
+      const l = Math.abs(k.x - h.x);
+      const f = H2 - 34;
+      return `<path d="M${h.x - d * 0.18 * st.truth.unit} ${y}V${f}M${h.x + d * l * 0.62} ${y}V${f}M${h.x - d * 0.18 * st.truth.unit} ${y}V${y - 0.5 * st.truth.unit}" stroke="#8FA99C" stroke-width="7" stroke-linecap="round"/><rect x="${Math.min(h.x - d * 0.22 * st.truth.unit, h.x + d * l * 0.68)}" y="${y - 6}" width="${0.22 * st.truth.unit + l * 0.68}" height="13" rx="5" fill="#A9BDB2" stroke="#8FA99C" stroke-width="2"/>`;
+    })() : "";
+    return `<rect width="${W2}" height="${H2}" fill="#EEF4EC"/><path d="M0 ${H2 - 34}H${W2}" stroke="#A9BDB2" stroke-width="2"/>${st.photo ? `<image href="${st.photo.src}" x="${st.photo.x}" y="${st.photo.y}" width="${st.photo.w}" height="${st.photo.h}"/>` : `${chair}${personSvg(st.pts)}`}${marked ? truthSvg(st.truth) : ""}<g data-gonio>${gonioSvg(st.gon, { locked: !!marked })}</g>`;
+  }
+  function renderStation(body) {
+    const c = kaseOf();
+    const j = JOINTS[c.joint];
+    const m = st.marked;
+    const a = st.answers;
+    const exam = st.mode === "exam";
+    const ready = !!st.pts;
+    if (ready && !st.t0) st.t0 = Date.now();
+    const radio = (name, opts2, val, right) => `<div class="pr-opts" role="radiogroup">${opts2.map(([v2, t]) => `<label class="${m && String(v2) === String(right) ? "right" : ""} ${m && String(v2) === String(val) && String(v2) !== String(right) ? "wrong" : ""}"><input type="radio" name="${name}" value="${v2}" ${String(val) === String(v2) ? "checked" : ""} ${m ? "disabled" : ""}/> <span>${escapeHtml(t)}</span></label>`).join("")}</div>`;
+    const moves = MOVES.filter((x) => x !== j.name).slice(0, 3).concat(j.name).sort();
+    const finding = st.truth ? st.truth.reading < j.limitedBelow ? "limited" : "normal" : null;
+    body.innerHTML = `
+    <div class="pr-bar"><button class="btn btn-ghost btn-sm" data-quit>${icon("arrow-left")} ${exam ? "Leave the exam" : "All cases"}</button>${exam ? `<span>Station ${st.i + 1} of ${st.queue.length}</span><b class="pr-clock num" data-clock>${STATION_SEC / 60}:00</b>` : ""}</div>
+    <div class="pr-grid">
+      <div>
+        <div class="pr-stage" data-stage>
+          ${ready ? `<svg viewBox="0 0 ${W2} ${H2}" data-svg aria-label="Patient and goniometer">${stageInner(c, m)}</svg>` : `
+          <div class="stage" style="aspect-ratio:${W2}/${H2};min-height:0;max-height:none"><video playsinline muted></video><canvas class="overlay"></canvas><div class="stage-hud"><span class="hud-chip" data-chip>${j.view === "side" ? `Stand side-on, ${c.side} side to the camera` : "Face the camera"}</span></div>
+            <div class="stage-overlay" data-ov><div class="max-w-md"><div class="romcam-ask">Your classmate plays the patient</div><p class="opacity-80 text-sm mt-3 mb-5">${j.view === "side" ? `Side-on, ${c.side} side toward the camera` : "Facing the camera"}, whole body in view. They do the movement in the case and stop where they like. You freeze the picture, then measure on it. The picture is not saved.</p><button class="btn btn-tape" data-cam>${icon("camera")} Open the camera</button><div class="text-sm mt-3" data-err role="alert"></div></div></div>
+            <div class="pr-freeze" data-fz hidden><button class="btn btn-primary" data-freeze>${icon("camera")} Freeze in 3 seconds</button></div></div>`}
+        </div>
+        ${ready && !m ? '<p class="pr-help">Drag the red axis onto the joint, then line up the blue fixed arm and the yellow moving arm. Arrow keys work too.</p>' : ""}
+        ${m ? '<p class="pr-help">Green dashes show the textbook placement.</p>' : ""}
+      </div>
+      <form class="sheet pr-sheet" data-form>
+        <div class="pr-who">${escapeHtml(c.who)}</div>
+        <p class="pr-story">${escapeHtml(c.story)} <b>Measure the ${c.side} side.</b></p>
+        <fieldset><legend>Which movement are you measuring?</legend>${radio("move", moves.map((x) => [x, x]), a.move, j.name)}</fieldset>
+        <fieldset ${ready ? "" : "disabled"}><legend><label for="pr-r">Your reading, counted from neutral (0\xB0)</label></legend><div class="pr-read"><input id="pr-r" name="reading" class="input num" type="number" inputmode="numeric" min="0" max="200" value="${a.reading ?? ""}" ${m ? "disabled" : ""}/><span>degrees. The dial shows the angle between the two arms, so convert it if you need to.</span></div></fieldset>
+        <fieldset><legend>What does it mean?</legend>${radio("finding", [["limited", "Limited range"], ["normal", "Working full range"]], a.finding, finding)}</fieldset>
+        <fieldset><legend>What do you do next?</legend>${radio("next", c.next.options.map((o, i) => [i, o]), a.next, c.next.correct)}</fieldset>
+        ${m ? markHtml(m) : `<button class="btn btn-primary btn-lg btn-block" type="submit" ${ready ? "" : "disabled"}>${exam ? st.i + 1 < st.queue.length ? "Hand in and go to the next station" : "Hand in and see my marks" : "Mark my answer"}</button>`}
+        ${m ? `<div class="flex flex-wrap gap-2 mt-4"><button type="button" class="btn btn-primary" data-again>${icon("rotate-ccw")} Try again</button><button type="button" class="btn btn-ghost" data-quit>All cases</button></div>` : ""}
+      </form>
+    </div>`;
+    refreshIcons(body);
+    body.querySelectorAll("[data-quit]").forEach((b) => b.addEventListener("click", () => {
+      st = null;
+      renderPractical(body);
+    }));
+    body.querySelector("[data-again]")?.addEventListener("click", () => {
+      newStation();
+      renderPractical(body);
+    });
+    const form2 = body.querySelector("[data-form]");
+    form2.addEventListener("input", (e) => {
+      const { name, value } = e.target;
+      if (name === "reading") a.reading = value === "" ? null : Math.round(Number(value));
+      else if (name === "next") a.next = Number(value);
+      else if (name) a[name] = value;
+    });
+    form2.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const missing = [["move", "the movement"], ["reading", "your reading"], ["finding", "what it means"], ["next", "the next step"]].filter(([k]) => a[k] === null).map((x) => x[1]);
+      if (missing.length) {
+        toast(`Still empty: ${missing.join(", ")}`, "warning");
+        return;
+      }
+      handIn(body);
+    });
+    if (!ready) setupCamera(body, c, j);
+    else if (!m) bindGonio(body.querySelector("[data-svg]"));
+    if (exam && ready) {
+      const show = () => {
+        const left = Math.max(0, STATION_SEC - Math.floor((Date.now() - st.t0) / 1e3));
+        const el = body.querySelector("[data-clock]");
+        if (!el) return;
+        el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+        el.classList.toggle("late", left <= 30);
+        if (left <= 0) {
+          clearInterval(tick);
+          toast("Time. This station was handed in as it was.", "warning");
+          handIn(body);
+        }
+      };
+      show();
+      tick = setInterval(show, 500);
+    }
+  }
+  function handIn(body) {
+    clearInterval(tick);
+    const c = kaseOf();
+    const m = markStation({ jointId: c.joint, truth: st.truth, gon: st.gon, ...st.answers }, c);
+    store.addRecord("practicals", { student: student3.trim(), caseId: c.id, joint: c.joint, source: st.photo ? "camera" : "figure", mode: st.mode, score: m.score, items: m.items.map((i) => [i.k, i.got, i.max]), reading: st.answers.reading, truth: st.truth.reading, secs: Math.round((Date.now() - st.t0) / 1e3) });
+    st.results.push({ c, m });
+    if (st.mode === "exam") {
+      st.i += 1;
+      if (st.i < st.queue.length) newStation();
+    } else st.marked = m;
+    renderPractical(body);
+    if (st.mode === "exam") window.scrollTo({ top: 0 });
+  }
+  function markHtml(m) {
+    return `<div class="pr-marks"><div class="pr-score"><span>${m.score}</span><i>10</i></div><ul>${m.items.map((i) => `<li class="${i.got === i.max ? "full" : i.got ? "part" : "none"}"><b>${i.k}</b><span class="mk">${i.got}/${i.max}</span><span>${escapeHtml(i.note)}</span></li>`).join("")}</ul></div>`;
+  }
+  function renderExamResult(body) {
+    const total = st.results.reduce((a, r) => a + r.m.score, 0);
+    const max = st.results.length * 10;
+    body.innerHTML = `
+    <article class="sheet pr-result">
+      <div class="pr-rtop"><div><div class="sheet-small">Practical exam, ${fmtDateTime(/* @__PURE__ */ new Date())}</div><h2 class="scan-head">${escapeHtml(student3.trim() || "No name")}</h2><p>${total >= max * 0.8 ? "Clean technique on these stations. Next, repeat it with a classmate and your supervisor watching." : total >= max * 0.6 ? "Good base. Read the red lines below, then run it again." : "Go back to single cases and practise placement first."}</p></div><div class="pr-score big"><span>${total}</span><i>${max}</i></div></div>
+      ${st.results.map((r) => `<section><h3 class="sheet-h3">${escapeHtml(r.c.who)}, ${JOINTS[r.c.joint].name.toLowerCase()}</h3>${markHtml(r.m)}</section>`).join("")}
+      <div class="flex flex-wrap gap-2 mt-5"><button class="btn btn-primary" data-quit>Finish</button></div>
+    </article>`;
+    body.querySelector("[data-quit]").addEventListener("click", () => {
+      st = null;
+      renderPractical(body);
+    });
+  }
+  function bindGonio(svg) {
+    const g = svg.querySelector("[data-gonio]");
+    const redraw = (focus) => {
+      g.innerHTML = gonioSvg(st.gon);
+      if (focus) g.querySelector(`[data-h="${focus}"]`)?.focus({ preventScroll: true });
+    };
+    const at = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      return { x: Math.max(8, Math.min(W2 - 8, p.x)), y: Math.max(8, Math.min(H2 - 8, p.y)) };
+    };
+    let drag = null;
+    svg.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest("[data-h]");
+      if (!h) return;
+      e.preventDefault();
+      drag = h.dataset.h;
+      svg.setPointerCapture(e.pointerId);
+      svg.classList.add("dragging");
+    });
+    svg.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const p = at(e);
+      if (drag === "axis") {
+        st.gon.x = p.x;
+        st.gon.y = p.y;
+      } else st.gon[drag] = deg2(Math.atan2(p.y - st.gon.y, p.x - st.gon.x));
+      redraw();
+    });
+    const end = () => {
+      drag = null;
+      svg.classList.remove("dragging");
+    };
+    svg.addEventListener("pointerup", end);
+    svg.addEventListener("pointercancel", end);
+    svg.addEventListener("keydown", (e) => {
+      const h = e.target.closest("[data-h]")?.dataset.h;
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!h || !d) return;
+      e.preventDefault();
+      const k = e.shiftKey ? 5 : 1;
+      if (h === "axis") {
+        st.gon.x = Math.max(8, Math.min(W2 - 8, st.gon.x + d[0] * 3 * k));
+        st.gon.y = Math.max(8, Math.min(H2 - 8, st.gon.y + d[1] * 3 * k));
+      } else st.gon[h] += (d[0] + d[1]) * k;
+      redraw(h);
+    });
+  }
+  function setupCamera(body, c, j) {
+    const video = body.querySelector("video");
+    const canvas = body.querySelector("canvas");
+    const chip = body.querySelector("[data-chip]");
+    let raf = 0;
+    let stopped = false;
+    let lastT = -1;
+    let img = null;
+    let timer = null;
+    live2 = { stop: () => {
+      stopped = true;
+      cancelAnimationFrame(raf);
+      clearInterval(timer);
+      stopCamera(video);
+    } };
+    const s = SIDE2[c.side];
+    const check = () => {
+      if (!img) return "Step into the picture";
+      const asp = video.videoWidth / video.videoHeight;
+      const need = [11, 12, 23, 24].filter((i) => j.view === "front" || i === s.S || i === s.H).concat([s[j.axis], s[j.moving]]);
+      if (need.some((i) => (img[i].visibility ?? 1) < 0.5)) return "I need to see the whole limb and the trunk";
+      const torso = Math.hypot(((img[11].x + img[12].x) / 2 - (img[23].x + img[24].x) / 2) * asp, (img[11].y + img[12].y) / 2 - (img[23].y + img[24].y) / 2);
+      const wide = Math.abs(img[11].x - img[12].x) * asp;
+      if (j.view === "front" && wide < torso * 0.42) return "Turn to face the camera";
+      if (j.view === "side" && wide > torso * 0.5) return `Turn fully side-on, ${c.side} side to the camera`;
+      return "";
+    };
+    body.querySelector("[data-cam]").addEventListener("click", async (e) => {
+      const err = body.querySelector("[data-err]");
+      e.currentTarget.disabled = true;
+      err.textContent = "Loading the pose model. The first time takes a few seconds.";
+      try {
+        await loadPoseLandmarker(() => {
+        });
+        if (stopped) return;
+        await startCamera(video);
+        if (stopped) {
+          stopCamera(video);
+          return;
+        }
+      } catch (ex) {
+        err.textContent = ex.message;
+        body.querySelector("[data-cam]").disabled = false;
+        return;
+      }
+      body.querySelector("[data-ov]").hidden = true;
+      body.querySelector("[data-fz]").hidden = false;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const loop = () => {
+        if (stopped) return;
+        raf = requestAnimationFrame(loop);
+        if (video.readyState < 2 || video.currentTime === lastT) return;
+        lastT = video.currentTime;
+        try {
+          img = detect(video, performance.now())?.landmarks?.[0] || null;
+        } catch (ex) {
+          console.error(ex);
+        }
+        if (!timer) chip.textContent = check() || "Good view. Freeze when the movement stops.";
+      };
+      loop();
+    });
+    body.querySelector("[data-freeze]").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      let n = 3;
+      btn.disabled = true;
+      chip.textContent = "Hold it, 3";
+      timer = setInterval(() => {
+        n -= 1;
+        if (n > 0) {
+          chip.textContent = `Hold it, ${n}`;
+          return;
+        }
+        clearInterval(timer);
+        timer = null;
+        const why = check();
+        if (why) {
+          chip.textContent = why;
+          toast(why, "warning");
+          btn.disabled = false;
+          return;
+        }
+        const f = document.createElement("canvas");
+        f.width = video.videoWidth;
+        f.height = video.videoHeight;
+        f.getContext("2d").drawImage(video, 0, 0);
+        const pose = packPose(img, f.width / f.height);
+        const tf = fitPoses([unpackPose(pose)], W2, H2, 34);
+        st.pts = tf.sets[0];
+        st.photo = { src: f.toDataURL("image/jpeg", 0.85), x: tf.ox, y: tf.oy, w: pose.a * tf.k, h: tf.k };
+        st.truth = geometry(c.joint, st.pts, c.side);
+        live2.stop();
+        live2 = null;
+        renderPractical(body);
+      }, 1e3);
+    });
+  }
+
   // js/clinician.js
   var root2;
   var alertFilter = "open";
@@ -7963,16 +9496,17 @@ Anything medical or program changes go through ${clin}.`
         refreshEvaluation();
         return;
       }
-      if ((sec === "lab" || sec === "cases") && reason !== "reset" && reason !== "external") return;
+      if ((sec === "lab" || sec === "cases" || sec === "practical") && reason !== "reset" && reason !== "external") return;
       render4();
     });
     render4();
   }
   var SUBS = {
-    overview: "Red flags, self check-ups and how every outpatient is doing, live.",
+    overview: "",
     screenings: "People who ran the self check-up. Review the possible causes and camera results, then take them on.",
     analytics: "Deep dive into one patient: form, errors, pain and outcomes.",
     builder: "Write a home program and give the patient an access code.",
+    practical: "Read the case, place the goniometer, write the reading. Every step is marked out of 10.",
     lab: "Practise goniometry: measure the angle, then compare with the AI reading.",
     cases: "Clinical reasoning drills built from common outpatient presentations.",
     eval: "Log real trials to measure how accurate the pose AI and chatbot triage are."
@@ -7981,6 +9515,7 @@ Anything medical or program changes go through ${clin}.`
     if (!root2) return;
     if (!analyticsPatient || !store.getPatient(analyticsPatient)) analyticsPatient = store.getPatients()[0]?.id;
     destroyLab();
+    destroyPractical();
     const sec = sectionOf("clinician");
     const k = clinicKpis();
     root2.innerHTML = `
@@ -7991,6 +9526,7 @@ Anything medical or program changes go through ${clin}.`
     else if (sec === "screenings") renderScreenings(body, { onBuilder: openBuilderFor, onAnalytics: openAnalytics });
     else if (sec === "analytics") renderAnalytics(body);
     else if (sec === "builder") renderBuilder(body);
+    else if (sec === "practical") renderPractical(body);
     else if (sec === "lab") renderLab(body);
     else if (sec === "cases") renderCases(body);
     else mountEvaluation(body);
@@ -8016,28 +9552,23 @@ Anything medical or program changes go through ${clin}.`
     lastAlertIds = new Set(store.state.alerts.map((a) => a.id));
     const newScreens = store.getRecords("screenings").filter((x) => x.status === "new");
     body.innerHTML = `
-    <div class="kpi-strip mb-6" style="--n:5">
-      <div class="kpi"><div class="kpi-label">Active outpatients</div><div class="kpi-value">${k.activePatients}</div></div>
-      <div class="kpi"><div class="kpi-label">Home-program adherence, 7 days</div><div class="kpi-value">${k.adherence}%</div><div class="text-sm ${k.adherence >= 75 ? "ok-t" : "warn-t"}">${k.adherence >= 75 ? "On track" : "Needs follow-up"}</div></div>
-      <div class="kpi"><div class="kpi-label">Form accuracy, 14 days</div><div class="kpi-value">${k.accuracy}%</div><div class="text-sm muted">AI-graded reps</div></div>
-      <div class="kpi ${newScreens.length ? "todo-kpi" : ""}"><div class="kpi-label">New self check-ups</div><div class="kpi-value">${newScreens.length}</div><button class="link-btn" data-go="screenings">Open queue</button></div>
-      <div class="kpi ${k.openAlerts ? "alert" : ""}"><div class="kpi-label">Unresolved red flags</div><div class="kpi-value" style="${k.openAlerts ? "color:var(--red)" : ""}">${k.openAlerts}</div><div class="text-sm ${k.openAlerts ? "bad-t" : "ok-t"}">${k.openAlerts ? "Action needed" : "All clear"}</div></div>
-    </div>
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-[1.3fr_1fr]">
-      <div>
-        <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
-          <div><h2 class="h2">Red-flag inbox</h2><div class="card-sub">Pain gate locks, flare-ups after sessions, and warning symptoms from the chat and check-up</div></div>
-          <div class="tabs pills">${["open", "reviewed", "all"].map((f) => `<button class="tab ${alertFilter === f ? "active" : ""}" data-filter="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div>
-        </div>
-        <div class="card">
-          ${alerts.length ? alerts.map((a) => alertItem(a, newIds.has(a.id))).join("") : `<div class="empty">${icon("shield-check")}<div class="font-medium">No ${alertFilter === "all" ? "" : alertFilter} alerts</div><div>Alerts from patients appear here instantly.</div></div>`}
-        </div>
+    <p class="ward-lede">${k.openAlerts ? `<button class="lede-red" data-jump>${k.openAlerts} red ${k.openAlerts === 1 ? "flag needs" : "flags need"} a call.</button> ` : "No open red flags. "}${newScreens.length ? `<button class="lede-new" data-go="screenings">${newScreens.length} new check-up${newScreens.length === 1 ? "" : "s"} to read.</button> ` : ""}${k.activePatients} outpatients on home programs, ${k.adherence}% kept up this week, ${k.accuracy}% clean reps.</p>
+    <section class="ward" aria-label="Patients">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Patient</th><th>Last 7 days</th><th>Kept up</th><th>Clean reps</th><th>Pain</th><th>Watch</th></tr></thead>
+        <tbody>${store.getPatients().map(wardRow).join("")}</tbody>
+      </table></div>
+    </section>
+    <section class="inbox" data-inbox>
+      <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
+        <div><h2 class="h2">Red-flag inbox</h2><div class="card-sub">Pain locks, flare-ups after sessions, and warning symptoms from the chat and check-up</div></div>
+        <div class="tabs pills">${["open", "reviewed", "all"].map((f) => `<button class="tab ${alertFilter === f ? "active" : ""}" data-filter="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div>
       </div>
-      <div>
-        <h2 class="h2 mb-3">Roster</h2>
-        <div class="card">${store.getPatients().map(rosterItem).join("")}</div>
+      <div class="card">
+        ${alerts.length ? alerts.map((a) => alertItem(a, newIds.has(a.id))).join("") : `<div class="empty">${icon("shield-check")}<div class="font-medium">No ${alertFilter === "all" ? "" : alertFilter} alerts</div><div>Alerts from patients appear here straight away.</div></div>`}
       </div>
-    </div>`;
+    </section>`;
+    body.querySelector("[data-jump]")?.addEventListener("click", () => body.querySelector("[data-inbox]").scrollIntoView({ behavior: "smooth", block: "start" }));
     body.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
       alertFilter = b.dataset.filter;
       render4();
@@ -8072,27 +9603,28 @@ Anything medical or program changes go through ${clin}.`
       </div>
     </div>`;
   }
-  function rosterItem(p) {
+  function wardRow(p) {
     const adh = adherence(p.id);
     const acc = patientAccuracy(p.id, 14);
-    const open2 = store.getAlerts({ status: "open", patientId: p.id }).length;
-    const last = latestSession(p.id);
+    const open3 = store.getAlerts({ status: "open", patientId: p.id }).length;
     const top = topError(p.id);
+    const pain = store.getPainLogs(p.id).slice(-1)[0];
+    const days = new Set(store.getSessions(p.id).map((s) => dayKey(s.date)));
+    const week = Array.from({ length: 7 }, (_, i) => {
+      const d = /* @__PURE__ */ new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return d;
+    });
+    const isNew = p.source === "self";
     return `
-    <button class="roster-row" data-roster="${p.id}">
-      <div class="avatar avatar-sm" style="background:${p.avatarColor || "var(--cobalt)"}">${initials(p.name)}</div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center gap-2"><span class="font-semibold truncate">${escapeHtml(p.name)}</span>${p.source === "self" ? '<span class="badge badge-violet">Self check-up</span>' : ""}${open2 ? `<span class="badge badge-tape">${open2} alert${open2 > 1 ? "s" : ""}</span>` : ""}</div>
-        <div class="text-xs muted truncate">${escapeHtml(p.condition || "")}</div>
-        <div class="flex items-center gap-3 mt-2 text-xs">
-          <div class="flex-1"><div class="progress" style="height:5px"><span style="width:${adh}%"></span></div></div>
-          <span class="whitespace-nowrap">Adherence ${adh}%</span>
-          <span class="whitespace-nowrap" style="color:${(acc ?? 0) >= 75 ? "var(--ok)" : "var(--warn)"}">Form ${acc ?? "-"}${acc !== null ? "%" : ""}</span>
-        </div>
-        <div class="text-xs muted mt-1 truncate">${last ? `Last session ${timeAgo(last.date)}` : "No sessions yet"}${top ? `. Most common error: ${escapeHtml(errorLabel(top.key))}` : ""}</div>
-      </div>
-      ${icon("chevron-right")}
-    </button>`;
+    <tr class="${open3 ? "red" : isNew ? "new" : ""}">
+      <td><button class="ward-name" data-roster="${p.id}">${escapeHtml(p.name)}</button><span>${escapeHtml(p.condition || "")}</span></td>
+      <td><span class="ward-week" role="img" aria-label="${week.filter((d) => days.has(dayKey(d))).length} of 7 days">${week.map((d) => `<i class="${days.has(dayKey(d)) ? "on" : ""}" title="${fmtDate(d, { weekday: "short", day: "numeric", month: "short" })}"></i>`).join("")}</span></td>
+      <td class="n">${isNew && !days.size ? "-" : `${adh}%`}</td>
+      <td class="n">${acc !== null ? `${acc}%` : "-"}</td>
+      <td class="n ${pain && pain.value >= 6 ? "hot" : ""}">${pain ? `${pain.value}/10` : "-"}</td>
+      <td class="w">${open3 ? `<b>${open3 === 1 ? "Open red flag" : `${open3} open red flags`}</b>` : isNew ? "<b>Waiting for a PT</b>" : top ? escapeHtml(errorLabel(top.key)) : "Nothing"}</td>
+    </tr>`;
   }
   function inspectAlert(id) {
     const a = store.state.alerts.find((x) => x.id === id);
@@ -8160,6 +9692,8 @@ Anything medical or program changes go through ${clin}.`
     const lastMap = maps[maps.length - 1];
     const scr = store.getRecords("screenings", p.id).slice(-1)[0];
     const post = store.getRecords("postureChecks", p.id).slice(-1)[0];
+    const scan = store.getRecords("bodyScans", p.id).slice(-1)[0];
+    const scanLines = scan ? Object.entries(allValues(scan)).filter(([key, v2]) => gradeOf(key, v2) !== "ok") : [];
     const done = lessonsDone(p.id);
     return `
     <div class="grid gap-5 xl:grid-cols-3 mb-5">
@@ -8180,6 +9714,7 @@ Anything medical or program changes go through ${clin}.`
           <div class="err-row"><span>Self check-up</span><span class="text-sm">${scr ? `${escapeHtml(scr.region || "-")}, ${escapeHtml(scr.outcome || "-")}` : "None"}</span></div>
           ${scr && scr.results?.length ? scr.results.map((r) => `<div class="err-row"><span class="text-sm">${escapeHtml(r.measure)}</span><span class="badge ${r.status === "limited" ? "badge-tape" : "badge-teal"}">${r.value ?? "-"}\xB0 of ${r.normal}\xB0</span></div>`).join("") : ""}
           <div class="err-row"><span>Head-forward posture</span><span class="text-sm">${post ? `${post.forward}\xB0` : "Not scanned"}</span></div>
+          <div class="err-row" style="align-items:flex-start"><span>Body scan</span><span class="text-sm text-right">${scan ? `${fmtDate(scan.date)}. ${scanLines.length ? scanLines.map(([key, v2]) => escapeHtml(sentence(key, v2).replace(/^Your /, "").replace(/^./, (x) => x.toUpperCase()).replace(/^Sits/, key === "kneeL" ? "Left knee sits" : "Right knee sits"))).join(" ") : "Even."}` : "Not done"}</span></div>
           <div class="err-row"><span>Lessons finished</span><span class="text-sm">${done} of ${LESSONS.length}</span></div>
         </div>
       </div>
@@ -8225,6 +9760,7 @@ Anything medical or program changes go through ${clin}.`
       <div class="kpi"><div class="kpi-label">Pain trend (second half vs first)</div><div class="kpi-value" style="color:${trend > 0 ? "var(--bad)" : "var(--ink)"}">${trend > 0 ? "+" : ""}${trend}</div><div class="text-sm ${trend <= 0 ? "ok-t" : "bad-t"}">${trend <= 0 ? "Improving or stable" : "Worsening"}</div></div>
     </div>
     ${extrasHtml(p)}
+    <h2 class="h2 mt-8 mb-4">Before and after</h2><div data-compare class="mb-6"></div>
     <div class="grid gap-5 xl:grid-cols-2">
       <div class="card card-pad">
         <h3 class="card-title">${icon("bar-chart-3")} Correct vs. incorrect reps</h3>
@@ -8258,6 +9794,7 @@ Anything medical or program changes go through ${clin}.`
     repsBar($("#cl-reps"), recent.map((s) => `${fmtDate(s.date)}${analyticsExercise === "all" && exIds.length > 1 ? ` ${EXERCISES[s.exerciseId]?.region[0]}` : ""}`), recent.map((s) => s.correct), recent.map((s) => s.incorrect));
     if (breakdown.length) errorBars($("#cl-errors"), breakdown.map(([k2]) => errorLabel(k2)), breakdown.map(([, n]) => n));
     painVsAccuracy($("#cl-pain"), series.map((d) => fmtDate(d.day)), series.map((d) => d.prePain), series.map((d) => d.postPain), series.map((d) => d.accuracy));
+    renderCompare(body.querySelector("[data-compare]"), p, { readOnly: true });
     body.querySelector("[data-ap]").addEventListener("change", (e) => {
       analyticsPatient = e.target.value;
       analyticsExercise = "all";
@@ -8486,9 +10023,9 @@ Anything medical or program changes go through ${clin}.`
     };
   }
   function sanitizedState() {
-    const rest = { ...store.state };
-    delete rest.ui;
-    return rest;
+    const rest2 = { ...store.state };
+    delete rest2.ui;
+    return rest2;
   }
   async function pushToCloud({ silent = false } = {}) {
     const c = cfg2();
@@ -8709,8 +10246,8 @@ Anything medical or program changes go through ${clin}.`
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
           <button class="btn btn-ghost btn-sm" data-test-sb>${icon("plug-zap")} Test</button>
-          <button class="btn btn-ghost btn-sm" data-push>${icon("upload-cloud")} Push local \u2192 cloud</button>
-          <button class="btn btn-ghost btn-sm" data-pull>${icon("download-cloud")} Pull cloud \u2192 local</button>
+          <button class="btn btn-ghost btn-sm" data-push>${icon("upload-cloud")} Send this device to the cloud</button>
+          <button class="btn btn-ghost btn-sm" data-pull>${icon("download-cloud")} Load from the cloud</button>
         </div>
         <div class="info-banner mt-3">${icon("shield-alert", "mt-0.5")}<div>Demo only: the anon key + open RLS policy in the README is fine for class, but never store real patient data this way. Real deployments need Supabase Auth and per-clinician row-level security.</div></div>
       </section>

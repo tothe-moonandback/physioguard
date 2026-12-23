@@ -8,9 +8,12 @@ import { sectionOf, sectionTitle } from './nav.js';
 import { renderCheckup, destroyCheckup } from './checkup.js';
 import { renderPainMap, bodySvg } from './painmap.js';
 import { renderProms, promsDue, scoreOf } from './proms.js';
-import { renderLearn, lessonsDone, LESSONS } from './learn.js';
+import { renderLearn, LESSONS } from './learn.js';
 import { renderRewards, weekDays, WEEKLY_GOAL_DAYS } from './rewards.js';
 import { renderPosture, destroyPosture } from './posture.js';
+import { renderBodyScan, destroyBodyScan } from './bodyscan.js';
+import { renderCompare } from './compare.js';
+import { exerciseSheet, printSheet, stampHtml, PRINT_CSS, PRINT_FONTS } from './sheet.js';
 import { ROM_TESTS } from './clinical.js';
 import { setChatVisible } from './chat.js';
 import { $, escapeHtml, icon, refreshIcons, toast, fmtDate, fmtDateTime, fmtDuration, downloadFile, dayKey } from './utils.js';
@@ -31,7 +34,7 @@ export function mountPatient(el) {
     if (reason === 'chat') { if (sec === 'today') renderBanner(); return; }
     if (reason === 'settings' || reason === 'nav') return;
     // camera sections keep running; they refresh their own result
-    if ((sec === 'checkup' && reason !== 'reset' && reason !== 'external') || (sec === 'posture' && reason !== 'postureChecks')) return;
+    if ((sec === 'checkup' && reason !== 'reset' && reason !== 'external') || (sec === 'posture' && reason !== 'postureChecks') || ((sec === 'bodyscan' || sec === 'compare') && !['reset', 'external', 'replace', 'cloud'].includes(reason))) return;
     render();
   });
   startReminderClock();
@@ -51,6 +54,7 @@ export function stopWorkout() {
   document.body.classList.remove('in-workout');
   destroyCheckup();
   destroyPosture();
+  destroyBodyScan();
 }
 
 function goSection(id) {
@@ -61,6 +65,7 @@ export function render() {
   if (!root || workout) return;
   destroyCheckup();
   destroyPosture();
+  destroyBodyScan();
   const sec = sectionOf('patient');
   setChatVisible(store.ui.role === 'patient' && store.ui.onboarded && sec !== 'checkup' && !!store.activePatient);
   if (sec === 'checkup') {
@@ -84,10 +89,13 @@ export function render() {
     forms: 'One minute a week. The same kind of questionnaires clinics use to measure recovery.',
     learn: 'Short lessons that make rehab make sense. About two minutes each.',
     rewards: 'Every rep counts. Levels, streaks and badges come from your real activity.',
+    compare: 'The same movement, first time and last time, with the angle the camera measured.',
+    bodyscan: 'Stand in front of the camera for 10 seconds and see how your head, shoulders, pelvis and knees line up.',
     posture: 'An 8-second camera scan of how your head sits over your shoulders while you work or game.',
   };
   if (sec === 'today') {
-    root.innerHTML = `${pageHead('', '', true)}<div data-banner-host></div><div data-sec></div>`;
+    const left = p.prescription.exercises.filter((e) => !doneToday(p.id, e.exerciseId).length).length;
+    root.innerHTML = `${pageHead(`${greeting()}, ${p.name.split(' ')[0]}`, !p.prescription.exercises.length ? 'Your sheet is still empty.' : left ? `${left} ${left === 1 ? 'exercise' : 'exercises'} left on your sheet today.` : 'Everything on your sheet is done for today.', true)}<div data-banner-host></div><div data-sec></div>`;
     bindHead();
     renderBanner();
     renderToday(root.querySelector('[data-sec]'), p);
@@ -101,6 +109,8 @@ export function render() {
     else if (sec === 'learn') renderLearn(host, p);
     else if (sec === 'rewards') renderRewards(host, p);
     else if (sec === 'posture') renderPosture(host, p);
+    else if (sec === 'bodyscan') renderBodyScan(host, p);
+    else if (sec === 'compare') renderCompare(host, p);
   }
   refreshIcons(root);
 }
@@ -168,19 +178,6 @@ function renderBanner() {
   refreshIcons(host);
 }
 
-/** Mini goniometer: arc from 0 to 180 with the needle on the target angle. */
-export function gonioSvg(angle, size = 76) {
-  const a = Math.max(0, Math.min(180, angle));
-  const rad = (Math.PI * (180 - a)) / 180;
-  const cx = 40;
-  const cy = 40;
-  const r = 32;
-  const x = cx + r * Math.cos(rad);
-  const y = cy - r * Math.sin(rad);
-  const large = 0;
-  return `<svg viewBox="0 0 80 48" width="${size}" aria-hidden="true" class="gonio"><path d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M8 40 A32 32 0 ${large} 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--tape)" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--ink)"/></svg>`;
-}
-
 function greeting() {
   const h = new Date().getHours();
   return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
@@ -246,28 +243,8 @@ export function dialSvg({ value, target = null, first = null, live = true, dark 
       </svg>`;
 }
 
-function todayBoard(p, { done, total, st, acc, acc7, self }) {
-  return `
-    <section class="board" aria-label="Today">
-      <div class="min-w-0 flex flex-col">
-        <p class="board-greet">${greeting()},</p>
-        <h1 class="board-name">${escapeHtml(p.name.split(' ')[0])}</h1>
-        <p class="board-cond">${escapeHtml(p.condition || '')}</p>
-        <span class="board-pt">${self ? `${icon('clock-3')} Waiting for a PT to review your check-up` : `${icon('stethoscope')} ${escapeHtml(p.clinician)}${p.clinicianRole ? `, ${escapeHtml(p.clinicianRole)}` : ''}`}</span>
-        <div class="board-stats mt-auto">
-          <div class="board-stat now"><div class="v">${done}<small>of ${total}</small></div><div class="l">exercises done today</div></div>
-          <div class="board-stat"><div class="v">${st}</div><div class="l">${st === 1 ? 'day' : 'days'} in a row</div></div>
-          <div class="board-stat"><div class="v">${acc ?? '-'}${acc !== null ? '<small>%</small>' : ''}</div><div class="l">clean reps${acc7 !== null ? `, ${acc7}% this week` : ''}</div></div>
-          <div class="board-stat"><div class="v">${p.prescription.maxPain}<small>/10</small></div><div class="l">pain limit</div></div>
-        </div>
-      </div>
-      ${boardDial(p)}
-    </section>`;
-}
-
 function renderToday(host, p) {
   const st = streak(p.id);
-  const acc = patientAccuracy(p.id);
   const acc7 = patientAccuracy(p.id, 7);
   const total = p.prescription.exercises.length;
   const done = p.prescription.exercises.filter((e) => doneToday(p.id, e.exerciseId).length).length;
@@ -275,70 +252,32 @@ function renderToday(host, p) {
   const lastErrors = last ? Object.entries(last.errors || {}).sort((a, b) => b[1] - a[1]) : [];
   const wk = weekDays(p.id);
   const due = promsDue(p.id);
-  const lessonsLeft = LESSONS.length - lessonsDone(p.id);
   const nextLesson = LESSONS.find((l) => !store.getLessons(p.id)[l.id]?.done);
-  const rows = p.prescription.exercises.map((rx) => {
-    const ex = EXERCISES[rx.exerciseId];
-    if (!ex) return '';
-    const prm = exerciseParams(rx.exerciseId, rx);
-    const today = doneToday(p.id, rx.exerciseId);
-    const best = today.length ? Math.max(...today.map((s) => s.accuracy)) : null;
-    return `
-      <div class="plan-row ${today.length ? 'done' : ''}">
-        <div class="gonio-wrap">${gonioSvg(prm.targetAngle)}<span class="num">${prm.targetAngle}<span class="deg">°</span></span></div>
-        <div class="min-w-0">
-          <h3>${escapeHtml(ex.name)}<span class="ar" dir="rtl" lang="ar">${escapeHtml(ex.nameAr)}</span></h3>
-          <div class="dose-line"><b>${prm.sets} sets of ${prm.reps}</b>, hold ${prm.holdSec} s, target ${escapeHtml(ex.angleLabel.split(' (')[0].toLowerCase())} ${targetText(rx.exerciseId, prm.targetAngle)}</div>
-          ${today.length ? `<div class="done-ribbon mt-1">${icon('check-circle-2')} Done today, best form ${best}%</div>` : ''}
-        </div>
-        <button class="btn ${today.length ? 'btn-ghost' : 'btn-primary'}" data-start="${rx.exerciseId}">${icon('play')} ${today.length ? 'Again' : 'Start'}</button>
-      </div>`;
-  }).join('');
-  const self = p.source === 'self';
+  const scanned = store.getRecords('bodyScans', p.id).length > 0;
+  const todo = [
+    due ? ['forms', 'Fill in the weekly check-in', 'One minute, and your PT sees the change', true] : null,
+    ['painmap', 'Mark where it hurts today', 'Your pain map'],
+    [scanned ? 'compare' : 'bodyscan', scanned ? 'See your before and after' : 'Do a 10-second body scan', scanned ? 'Same movement, first time and now' : 'Head, shoulders, pelvis and knees'],
+    nextLesson ? ['learn', nextLesson.title, 'Two-minute lesson'] : null,
+  ].filter(Boolean);
   host.innerHTML = `
-    ${todayBoard(p, { done, total, st, acc, acc7, self })}
-    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="today">
       <div>
-        <div class="plan-head"><h2 class="h2">Today's exercises</h2><span class="text-sm muted">${total ? `${total - done} left to do` : ''}</span></div>
-        <div class="plan-list">${rows || `<div class="empty">${icon('clipboard-x')}<div>No exercises yet. Run a check-up or ask your PT for a program.</div></div>`}</div>
-        <div class="todo-strip mt-5">
-          <button class="todo ${due ? 'hot' : ''}" data-go="forms">${icon('clipboard-check')}<span><b>${due ? 'Weekly check-in is due' : 'Weekly check-in done'}</b><small>${due ? 'One minute, helps your PT see progress' : 'Next one in a few days'}</small></span></button>
-          <button class="todo" data-go="painmap">${icon('locate-fixed')}<span><b>Update your pain map</b><small>Tap where it hurts today</small></span></button>
-          <button class="todo" data-go="learn">${icon('book-open')}<span><b>${nextLesson ? escapeHtml(nextLesson.title) : 'All lessons done'}</b><small>${lessonsLeft ? `${lessonsLeft} short lessons left` : 'Nice work'}</small></span></button>
-        </div>
+        ${exerciseSheet(p)}
+        <div class="today-print"><button class="btn btn-ghost" data-print>${icon('printer')} Print this sheet</button></div>
       </div>
-      <div class="flex flex-col gap-5">
-        <div class="side-note">
-          <h3 class="card-title mb-2">${icon('shield-check')} Safety rules</h3>
-          <ul class="cue-list">
-            <li><span class="n">1</span>Log your pain before each session. At ${p.prescription.maxPain}/10 or more the workout locks.</li>
-            <li><span class="n">2</span>Mild soreness up to 3/10 that settles within 24 hours is normal.</li>
-            <li><span class="n">3</span>Stop for sharp pain, numbness, tingling or sudden swelling, and tell the care assistant.</li>
-          </ul>
-        </div>
-        <div class="card card-pad">
-          <h3 class="card-title mb-3">${icon('history')} Last session</h3>
-          ${last ? `
-            <div class="flex justify-between items-center">
-              <div><div class="font-semibold">${escapeHtml(EXERCISES[last.exerciseId]?.name || '')}</div><div class="text-xs muted">${fmtDateTime(last.date)}</div></div>
-              <div class="num" style="font-size:40px;color:${last.accuracy >= 75 ? 'var(--green)' : 'var(--warn)'}">${last.accuracy}%</div>
-            </div>
-            <div class="flex flex-col mt-2">${lastErrors.length ? lastErrors.slice(0, 3).map(([k, n]) => `<div class="err-row hot"><span>${escapeHtml(errorLabel(k))}</span><span class="badge badge-red">${n}x</span></div>`).join('') : '<div class="err-row"><span>No compensations detected</span><span class="badge badge-teal">Clean</span></div>'}</div>
-          ` : '<div class="text-sm muted">No sessions yet. Start your first one.</div>'}
-        </div>
-        <div class="card card-pad">
-          <div class="flex justify-between text-sm font-medium mb-2"><span>This week</span><span>${wk} of ${WEEKLY_GOAL_DAYS} days</span></div>
-          <div class="progress"><span style="width:${Math.min(100, (wk / WEEKLY_GOAL_DAYS) * 100)}%"></span></div>
-          <div class="flex justify-between text-sm font-medium mt-4 mb-2"><span>7-day adherence</span><span>${adherence(p.id)}%</span></div>
-          <div class="progress"><span style="width:${adherence(p.id)}%;background:var(--pine-3)"></span></div>
-          ${p.prescription.notes ? `<div class="text-sm muted mt-3">${escapeHtml(p.prescription.notes)}</div>` : ''}
-        </div>
+      <aside class="today-side">
+        <section class="desk-dial" aria-label="Range of motion">${boardDial(p)}</section>
+        <p class="today-line">${total ? `<b>${done} of ${total}</b> done today. ` : ''}${st > 1 ? `You have moved <b>${st} days in a row</b>. ` : ''}${wk} of ${WEEKLY_GOAL_DAYS} days this week${acc7 !== null ? `, with <b>${acc7}%</b> clean reps` : ''}.</p>
+        <nav class="today-todo" aria-label="Also today">${todo.map(([go, t, d, hot]) => `<button data-go="${go}" class="${hot ? 'hot' : ''}"><b>${escapeHtml(t)}</b><small>${escapeHtml(d)}</small></button>`).join('')}</nav>
+        ${last ? `<section class="today-last"><h3>Last session</h3><p>${escapeHtml(EXERCISES[last.exerciseId]?.name || '')}, ${fmtDateTime(last.date)}. <b>${last.accuracy}% clean.</b> ${lastErrors.length ? `Watch out for: ${lastErrors.slice(0, 2).map(([k, n]) => `${escapeHtml(errorLabel(k).toLowerCase())} (${n}x)`).join(', ')}.` : 'Nothing to fix.'}</p></section>` : ''}
         ${reminderCard()}
-      </div>
+      </aside>
     </div>`;
   refreshIcons(host);
   host.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => startWorkout(p, b.dataset.start)));
   host.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goSection(b.dataset.go)));
+  host.querySelector('[data-print]').addEventListener('click', () => printSheet(p.id));
   bindReminder(host);
 }
 
@@ -513,17 +452,18 @@ export function openReport(p) {
     return `<tr><td>${escapeHtml(EXERCISES[rx.exerciseId].name)}</td><td>${rx.sets} x ${rx.reps}, hold ${rx.holdSec}s</td><td>${targetText(rx.exerciseId, rx.targetAngle)}</td><td>${s[0] ? `${s[0].angle}°` : '-'}</td><td>${s.length ? `${s[s.length - 1].angle}°` : '-'}</td></tr>`;
   }).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>PhysioGuard report, ${escapeHtml(p.name)}</title>
-  <style>body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#12261F;margin:32px;max-width:820px}h1{font-size:30px;margin:0}h2{font-size:17px;margin:26px 0 8px;border-bottom:2px solid #1C2140;padding-bottom:4px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #D5DAE5;padding:7px 6px;text-align:left}th{color:#6B7290;font-weight:500}.k{display:flex;gap:28px;margin-top:14px}.k div b{display:block;font-size:28px}.muted{color:#6B7290;font-size:13px}.body{display:flex;gap:16px}.pm-part{stroke:#fff;stroke-width:1.5}@media print{button{display:none}body{margin:12mm}}</style></head><body>
-  <button onclick="window.print()" style="float:right;padding:8px 14px">Print or save as PDF</button>
-  <h1>Home rehab report</h1><div class="muted">${escapeHtml(p.name)}${p.age ? `, ${p.age} y` : ''}. ${escapeHtml(p.condition || '')}. Generated ${fmtDateTime(new Date())} by PhysioGuard.</div>
-  <div class="k"><div><b>${sessions.length}</b><span class="muted">sessions</span></div><div><b>${acc ?? '-'}${acc !== null ? '%' : ''}</b><span class="muted">form accuracy</span></div><div><b>${adherence(p.id, 14)}%</b><span class="muted">14-day adherence</span></div><div><b>${pt ? `${pt.first} → ${pt.last}` : '-'}</b><span class="muted">pre-session pain</span></div></div>
+  ${PRINT_FONTS}<style>${PRINT_CSS}
+  h2{font-family:Alexandria,sans-serif;font-size:17px;margin:24px 0 8px}table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}th{color:var(--muted);font-weight:400}.k{display:flex;flex-wrap:wrap;gap:10px 30px;margin-top:14px}.k b{display:block;font-family:Alexandria,sans-serif;font-size:26px}.muted{color:var(--muted);font-size:13.5px}.body{display:flex;gap:16px}.pm-part{stroke:#fff;stroke-width:1.5}tr,.body{break-inside:avoid}</style></head><body>
+  <p style="overflow:hidden;margin:0 0 14px"><button class="printbtn" onclick="window.print()">Print or save as PDF</button></p><div class="sheet"><div class="hep-top">
+  <div><h1>Home rehab report</h1><div class="muted">${escapeHtml(p.name)}${p.age ? `, ${p.age} y` : ''}. ${escapeHtml(p.condition || '')}. Generated ${fmtDateTime(new Date())} by PhysioGuard.</div></div>${stampHtml(p)}</div>
+  <div class="k"><div><b>${sessions.length}</b><span class="muted">sessions</span></div><div><b>${acc ?? '-'}${acc !== null ? '%' : ''}</b><span class="muted">form accuracy</span></div><div><b>${adherence(p.id, 14)}%</b><span class="muted">14-day adherence</span></div><div><b>${pt ? `${pt.first} to ${pt.last}` : '-'}</b><span class="muted">pre-session pain</span></div></div>
   <h2>Program and range of motion</h2><table><tr><th>Exercise</th><th>Dose</th><th>Target</th><th>First best</th><th>Latest best</th></tr>${rom}</table>
   ${promLast ? `<h2>Patient-reported outcomes</h2><table><tr><th>Scale</th><th>First</th><th>Latest</th></tr><tr><td>PSFS function (0-10, higher is better)</td><td>${promFirst.psfs}</td><td>${promLast.psfs}</td></tr><tr><td>PEG pain impact (0-10, lower is better)</td><td>${promFirst.peg}</td><td>${promLast.peg}</td></tr><tr><td>Global rating of change (-7 to +7)</td><td>-</td><td>${promLast.groc}</td></tr></table>` : ''}
   ${screen ? `<h2>Self check-up, ${fmtDate(screen.date)}</h2><div class="muted">Area: ${escapeHtml(screen.region || '-')}, side: ${escapeHtml(screen.side || '-')}. Outcome: ${escapeHtml(screen.outcome || '-')}. Possible causes (not a diagnosis): ${escapeHtml((screen.issues || []).map((i) => i.name).join('; '))}.</div>${screen.results?.length ? `<table><tr><th>Movement</th><th>Measured</th><th>Reference</th><th>Status</th></tr>${screen.results.map((r) => `<tr><td>${escapeHtml(r.measure)}</td><td>${r.value ?? '-'}°</td><td>${r.normal}°</td><td>${r.status}</td></tr>`).join('')}</table>` : ''}` : ''}
   ${lastMap ? `<h2>Latest pain map, ${fmtDate(lastMap.date)}</h2><div class="body">${bodySvg(lastMap.regions, 'front', { size: 150 })}${bodySvg(lastMap.regions, 'back', { size: 150 })}</div>` : ''}
   <h2>Recent sessions</h2><table><tr><th>Date</th><th>Exercise</th><th>Correct</th><th>Wrong</th><th>Accuracy</th><th>Pain before, after</th></tr>${sessions.slice(-12).reverse().map((s) => `<tr><td>${fmtDateTime(s.date)}</td><td>${escapeHtml(EXERCISES[s.exerciseId]?.name || '')}</td><td>${s.correct}</td><td>${s.incorrect}</td><td>${s.accuracy}%</td><td>${s.preVAS}, ${s.postVAS ?? '-'}</td></tr>`).join('')}</table>
   <p class="muted" style="margin-top:28px">Camera angles are estimates from a single webcam and are not a substitute for a clinical goniometer measurement. Self check-up results list possible causes only and are not a diagnosis.</p>
-  </body></html>`;
+  </div></body></html>`;
   const w = window.open('', '_blank');
   if (!w) { toast('Allow pop-ups to open the report', 'warning'); return; }
   w.document.open();
@@ -540,8 +480,8 @@ export function startWorkout(p, exerciseId) {
     if (workout) workout.destroy();
     workout = null;
     document.body.classList.remove('in-workout');
-    if (next === 'progress') store.setSection('patient', 'progress');
-    render();
+    if (next === 'progress' || next === 'compare') window.dispatchEvent(new CustomEvent('pg:go', { detail: { role: 'patient', section: next } }));
+    else render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   workout.start();

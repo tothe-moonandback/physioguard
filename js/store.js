@@ -1,7 +1,7 @@
 // Data Layer: single source of truth persisted in localStorage, with pub/sub + cross-tab sync.
 import { STORAGE_KEY, SETTINGS_KEY, DEFAULT_SETTINGS } from './config.js';
 import { uid } from './utils.js';
-import { buildSeedState } from './seed.js';
+import { buildSeedState, demoPictures } from './seed.js';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -94,7 +94,9 @@ class Store {
   /** Adds collections introduced after v1 so older saved data keeps working. */
   _migrate() {
     const st = this.state;
-    ['painLogs', 'alerts', 'evalPose', 'evalChat', 'screenings', 'painMaps', 'proms', 'gonioTrials', 'caseAttempts', 'postureChecks'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = []; });
+    ['painLogs', 'alerts', 'evalPose', 'evalChat', 'screenings', 'painMaps', 'proms', 'gonioTrials', 'caseAttempts', 'postureChecks', 'practicals'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = []; });
+    // v3: saved demo workspaces get the demo pictures too; real accounts start empty
+    ['snapshots', 'bodyScans'].forEach((k) => { if (!Array.isArray(st[k])) st[k] = demoPictures(st)[k]; });
     ['chats', 'lessons'].forEach((k) => { if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = {}; });
   }
 

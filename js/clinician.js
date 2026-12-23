@@ -1,7 +1,7 @@
 // MSA PT Student (Clinician) Dashboard: KPIs, red-flag inbox, patient analytics, prescription builder, evaluation logger.
 import { store } from './store.js';
 import { EXERCISES, EXERCISE_IDS, exerciseParams, errorLabel, errorInfo } from './exercises.js';
-import { clinicKpis, adherence, patientAccuracy, streak, errorBreakdown, dailySeries, latestSession, painTrend, topError } from './analytics.js';
+import { clinicKpis, adherence, patientAccuracy, streak, errorBreakdown, dailySeries, painTrend, topError } from './analytics.js';
 import { repsBar, errorBars, painVsAccuracy, multiLine } from './charts.js';
 import { scoreOf } from './proms.js';
 import { bodySvg, regionLabel } from './painmap.js';
@@ -12,7 +12,10 @@ import { sectionOf, sectionTitle } from './nav.js';
 import { renderScreenings } from './screenings.js';
 import { renderLab, destroyLab } from './gonio.js';
 import { renderCases } from './cases.js';
-import { $, escapeHtml, icon, refreshIcons, openModal, toast, fmtDate, fmtDateTime, timeAgo } from './utils.js';
+import { renderPractical, destroyPractical } from './practical.js';
+import { renderCompare } from './compare.js';
+import { allValues, gradeOf, sentence } from './bodyscan.js';
+import { $, escapeHtml, icon, refreshIcons, openModal, toast, fmtDate, fmtDateTime, timeAgo, dayKey } from './utils.js';
 
 let root;
 let alertFilter = 'open';
@@ -36,17 +39,18 @@ export function mountClinician(el) {
     const sec = sectionOf('clinician');
     if (sec === 'builder' && reason !== 'reset' && reason !== 'cloud') return;
     if (sec === 'eval') { refreshEvaluation(); return; }
-    if ((sec === 'lab' || sec === 'cases') && reason !== 'reset' && reason !== 'external') return;
+    if ((sec === 'lab' || sec === 'cases' || sec === 'practical') && reason !== 'reset' && reason !== 'external') return;
     render();
   });
   render();
 }
 
 const SUBS = {
-  overview: 'Red flags, self check-ups and how every outpatient is doing, live.',
+  overview: '',
   screenings: 'People who ran the self check-up. Review the possible causes and camera results, then take them on.',
   analytics: 'Deep dive into one patient: form, errors, pain and outcomes.',
   builder: 'Write a home program and give the patient an access code.',
+  practical: 'Read the case, place the goniometer, write the reading. Every step is marked out of 10.',
   lab: 'Practise goniometry: measure the angle, then compare with the AI reading.',
   cases: 'Clinical reasoning drills built from common outpatient presentations.',
   eval: 'Log real trials to measure how accurate the pose AI and chatbot triage are.',
@@ -56,6 +60,7 @@ export function render() {
   if (!root) return;
   if (!analyticsPatient || !store.getPatient(analyticsPatient)) analyticsPatient = store.getPatients()[0]?.id;
   destroyLab();
+  destroyPractical();
   const sec = sectionOf('clinician');
   const k = clinicKpis();
   root.innerHTML = `
@@ -66,6 +71,7 @@ export function render() {
   else if (sec === 'screenings') renderScreenings(body, { onBuilder: openBuilderFor, onAnalytics: openAnalytics });
   else if (sec === 'analytics') renderAnalytics(body);
   else if (sec === 'builder') renderBuilder(body);
+  else if (sec === 'practical') renderPractical(body);
   else if (sec === 'lab') renderLab(body);
   else if (sec === 'cases') renderCases(body);
   else mountEvaluation(body);
@@ -94,28 +100,23 @@ function renderOverview(body, k) {
   lastAlertIds = new Set(store.state.alerts.map((a) => a.id));
   const newScreens = store.getRecords('screenings').filter((x) => x.status === 'new');
   body.innerHTML = `
-    <div class="kpi-strip mb-6" style="--n:5">
-      <div class="kpi"><div class="kpi-label">Active outpatients</div><div class="kpi-value">${k.activePatients}</div></div>
-      <div class="kpi"><div class="kpi-label">Home-program adherence, 7 days</div><div class="kpi-value">${k.adherence}%</div><div class="text-sm ${k.adherence >= 75 ? 'ok-t' : 'warn-t'}">${k.adherence >= 75 ? 'On track' : 'Needs follow-up'}</div></div>
-      <div class="kpi"><div class="kpi-label">Form accuracy, 14 days</div><div class="kpi-value">${k.accuracy}%</div><div class="text-sm muted">AI-graded reps</div></div>
-      <div class="kpi ${newScreens.length ? 'todo-kpi' : ''}"><div class="kpi-label">New self check-ups</div><div class="kpi-value">${newScreens.length}</div><button class="link-btn" data-go="screenings">Open queue</button></div>
-      <div class="kpi ${k.openAlerts ? 'alert' : ''}"><div class="kpi-label">Unresolved red flags</div><div class="kpi-value" style="${k.openAlerts ? 'color:var(--red)' : ''}">${k.openAlerts}</div><div class="text-sm ${k.openAlerts ? 'bad-t' : 'ok-t'}">${k.openAlerts ? 'Action needed' : 'All clear'}</div></div>
-    </div>
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-[1.3fr_1fr]">
-      <div>
-        <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
-          <div><h2 class="h2">Red-flag inbox</h2><div class="card-sub">Pain gate locks, flare-ups after sessions, and warning symptoms from the chat and check-up</div></div>
-          <div class="tabs pills">${['open', 'reviewed', 'all'].map((f) => `<button class="tab ${alertFilter === f ? 'active' : ''}" data-filter="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
-        </div>
-        <div class="card">
-          ${alerts.length ? alerts.map((a) => alertItem(a, newIds.has(a.id))).join('') : `<div class="empty">${icon('shield-check')}<div class="font-medium">No ${alertFilter === 'all' ? '' : alertFilter} alerts</div><div>Alerts from patients appear here instantly.</div></div>`}
-        </div>
+    <p class="ward-lede">${k.openAlerts ? `<button class="lede-red" data-jump>${k.openAlerts} red ${k.openAlerts === 1 ? 'flag needs' : 'flags need'} a call.</button> ` : 'No open red flags. '}${newScreens.length ? `<button class="lede-new" data-go="screenings">${newScreens.length} new check-up${newScreens.length === 1 ? '' : 's'} to read.</button> ` : ''}${k.activePatients} outpatients on home programs, ${k.adherence}% kept up this week, ${k.accuracy}% clean reps.</p>
+    <section class="ward" aria-label="Patients">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Patient</th><th>Last 7 days</th><th>Kept up</th><th>Clean reps</th><th>Pain</th><th>Watch</th></tr></thead>
+        <tbody>${store.getPatients().map(wardRow).join('')}</tbody>
+      </table></div>
+    </section>
+    <section class="inbox" data-inbox>
+      <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
+        <div><h2 class="h2">Red-flag inbox</h2><div class="card-sub">Pain locks, flare-ups after sessions, and warning symptoms from the chat and check-up</div></div>
+        <div class="tabs pills">${['open', 'reviewed', 'all'].map((f) => `<button class="tab ${alertFilter === f ? 'active' : ''}" data-filter="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
       </div>
-      <div>
-        <h2 class="h2 mb-3">Roster</h2>
-        <div class="card">${store.getPatients().map(rosterItem).join('')}</div>
+      <div class="card">
+        ${alerts.length ? alerts.map((a) => alertItem(a, newIds.has(a.id))).join('') : `<div class="empty">${icon('shield-check')}<div class="font-medium">No ${alertFilter === 'all' ? '' : alertFilter} alerts</div><div>Alerts from patients appear here straight away.</div></div>`}
       </div>
-    </div>`;
+    </section>`;
+  body.querySelector('[data-jump]')?.addEventListener('click', () => body.querySelector('[data-inbox]').scrollIntoView({ behavior: 'smooth', block: 'start' }));
   body.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { alertFilter = b.dataset.filter; render(); }));
   body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
   body.querySelectorAll('[data-inspect]').forEach((b) => b.addEventListener('click', () => inspectAlert(b.dataset.inspect)));
@@ -149,27 +150,25 @@ function alertItem(a, isNew) {
     </div>`;
 }
 
-function rosterItem(p) {
+/** One line on the ward board. The seven boxes are the last seven days, ticked when the patient exercised. */
+function wardRow(p) {
   const adh = adherence(p.id);
   const acc = patientAccuracy(p.id, 14);
   const open = store.getAlerts({ status: 'open', patientId: p.id }).length;
-  const last = latestSession(p.id);
   const top = topError(p.id);
+  const pain = store.getPainLogs(p.id).slice(-1)[0];
+  const days = new Set(store.getSessions(p.id).map((s) => dayKey(s.date)));
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
+  const isNew = p.source === 'self';
   return `
-    <button class="roster-row" data-roster="${p.id}">
-      <div class="avatar avatar-sm" style="background:${p.avatarColor || 'var(--cobalt)'}">${initials(p.name)}</div>
-      <div class="flex-1 min-w-0">
-        <div class="flex items-center gap-2"><span class="font-semibold truncate">${escapeHtml(p.name)}</span>${p.source === 'self' ? '<span class="badge badge-violet">Self check-up</span>' : ''}${open ? `<span class="badge badge-tape">${open} alert${open > 1 ? 's' : ''}</span>` : ''}</div>
-        <div class="text-xs muted truncate">${escapeHtml(p.condition || '')}</div>
-        <div class="flex items-center gap-3 mt-2 text-xs">
-          <div class="flex-1"><div class="progress" style="height:5px"><span style="width:${adh}%"></span></div></div>
-          <span class="whitespace-nowrap">Adherence ${adh}%</span>
-          <span class="whitespace-nowrap" style="color:${(acc ?? 0) >= 75 ? 'var(--ok)' : 'var(--warn)'}">Form ${acc ?? '-'}${acc !== null ? '%' : ''}</span>
-        </div>
-        <div class="text-xs muted mt-1 truncate">${last ? `Last session ${timeAgo(last.date)}` : 'No sessions yet'}${top ? `. Most common error: ${escapeHtml(errorLabel(top.key))}` : ''}</div>
-      </div>
-      ${icon('chevron-right')}
-    </button>`;
+    <tr class="${open ? 'red' : isNew ? 'new' : ''}">
+      <td><button class="ward-name" data-roster="${p.id}">${escapeHtml(p.name)}</button><span>${escapeHtml(p.condition || '')}</span></td>
+      <td><span class="ward-week" role="img" aria-label="${week.filter((d) => days.has(dayKey(d))).length} of 7 days">${week.map((d) => `<i class="${days.has(dayKey(d)) ? 'on' : ''}" title="${fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}"></i>`).join('')}</span></td>
+      <td class="n">${isNew && !days.size ? '-' : `${adh}%`}</td>
+      <td class="n">${acc !== null ? `${acc}%` : '-'}</td>
+      <td class="n ${pain && pain.value >= 6 ? 'hot' : ''}">${pain ? `${pain.value}/10` : '-'}</td>
+      <td class="w">${open ? `<b>${open === 1 ? 'Open red flag' : `${open} open red flags`}</b>` : isNew ? '<b>Waiting for a PT</b>' : top ? escapeHtml(errorLabel(top.key)) : 'Nothing'}</td>
+    </tr>`;
 }
 
 function inspectAlert(id) {
@@ -235,6 +234,8 @@ function extrasHtml(p) {
   const lastMap = maps[maps.length - 1];
   const scr = store.getRecords('screenings', p.id).slice(-1)[0];
   const post = store.getRecords('postureChecks', p.id).slice(-1)[0];
+  const scan = store.getRecords('bodyScans', p.id).slice(-1)[0];
+  const scanLines = scan ? Object.entries(allValues(scan)).filter(([key, v]) => gradeOf(key, v) !== 'ok') : [];
   const done = lessonsDone(p.id);
   return `
     <div class="grid gap-5 xl:grid-cols-3 mb-5">
@@ -255,6 +256,7 @@ function extrasHtml(p) {
           <div class="err-row"><span>Self check-up</span><span class="text-sm">${scr ? `${escapeHtml(scr.region || '-')}, ${escapeHtml(scr.outcome || '-')}` : 'None'}</span></div>
           ${scr && scr.results?.length ? scr.results.map((r) => `<div class="err-row"><span class="text-sm">${escapeHtml(r.measure)}</span><span class="badge ${r.status === 'limited' ? 'badge-tape' : 'badge-teal'}">${r.value ?? '-'}° of ${r.normal}°</span></div>`).join('') : ''}
           <div class="err-row"><span>Head-forward posture</span><span class="text-sm">${post ? `${post.forward}°` : 'Not scanned'}</span></div>
+          <div class="err-row" style="align-items:flex-start"><span>Body scan</span><span class="text-sm text-right">${scan ? `${fmtDate(scan.date)}. ${scanLines.length ? scanLines.map(([key, v]) => escapeHtml(sentence(key, v).replace(/^Your /, '').replace(/^./, (x) => x.toUpperCase()).replace(/^Sits/, key === 'kneeL' ? 'Left knee sits' : 'Right knee sits'))).join(' ') : 'Even.'}` : 'Not done'}</span></div>
           <div class="err-row"><span>Lessons finished</span><span class="text-sm">${done} of ${LESSONS.length}</span></div>
         </div>
       </div>
@@ -298,6 +300,7 @@ function renderAnalytics(body) {
       <div class="kpi"><div class="kpi-label">Pain trend (second half vs first)</div><div class="kpi-value" style="color:${trend > 0 ? 'var(--bad)' : 'var(--ink)'}">${trend > 0 ? '+' : ''}${trend}</div><div class="text-sm ${trend <= 0 ? 'ok-t' : 'bad-t'}">${trend <= 0 ? 'Improving or stable' : 'Worsening'}</div></div>
     </div>
     ${extrasHtml(p)}
+    <h2 class="h2 mt-8 mb-4">Before and after</h2><div data-compare class="mb-6"></div>
     <div class="grid gap-5 xl:grid-cols-2">
       <div class="card card-pad">
         <h3 class="card-title">${icon('bar-chart-3')} Correct vs. incorrect reps</h3>
@@ -331,6 +334,7 @@ function renderAnalytics(body) {
   repsBar($('#cl-reps'), recent.map((s) => `${fmtDate(s.date)}${analyticsExercise === 'all' && exIds.length > 1 ? ` ${EXERCISES[s.exerciseId]?.region[0]}` : ''}`), recent.map((s) => s.correct), recent.map((s) => s.incorrect));
   if (breakdown.length) errorBars($('#cl-errors'), breakdown.map(([k2]) => errorLabel(k2)), breakdown.map(([, n]) => n));
   painVsAccuracy($('#cl-pain'), series.map((d) => fmtDate(d.day)), series.map((d) => d.prePain), series.map((d) => d.postPain), series.map((d) => d.accuracy));
+  renderCompare(body.querySelector('[data-compare]'), p, { readOnly: true });
   body.querySelector('[data-ap]').addEventListener('change', (e) => { analyticsPatient = e.target.value; analyticsExercise = 'all'; render(); });
   body.querySelector('[data-aex]').addEventListener('change', (e) => { analyticsExercise = e.target.value; render(); });
   body.querySelector('[data-edit-rx]').addEventListener('click', () => openBuilderFor(p.id));

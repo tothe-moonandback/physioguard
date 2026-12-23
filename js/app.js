@@ -146,8 +146,8 @@ function openSettings() {
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
           <button class="btn btn-ghost btn-sm" data-test-sb>${icon('plug-zap')} Test</button>
-          <button class="btn btn-ghost btn-sm" data-push>${icon('upload-cloud')} Push local → cloud</button>
-          <button class="btn btn-ghost btn-sm" data-pull>${icon('download-cloud')} Pull cloud → local</button>
+          <button class="btn btn-ghost btn-sm" data-push>${icon('upload-cloud')} Send this device to the cloud</button>
+          <button class="btn btn-ghost btn-sm" data-pull>${icon('download-cloud')} Load from the cloud</button>
         </div>
         <div class="info-banner mt-3">${icon('shield-alert', 'mt-0.5')}<div>Demo only: the anon key + open RLS policy in the README is fine for class, but never store real patient data this way. Real deployments need Supabase Auth and per-clinician row-level security.</div></div>
       </section>

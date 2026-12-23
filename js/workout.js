@@ -9,6 +9,8 @@ import { loadPoseLandmarker, detect, startCamera, stopCamera, poseStatus } from 
 import { voice } from './voice.js';
 import { escapeHtml, icon, refreshIcons, openModal, toast, confirmDialog, fmtDuration, clamp } from './utils.js';
 import { celebrate } from './confetti.js';
+import { packPose, grabPhoto, savePhoto } from './capture.js';
+import { paintPerson } from './person.js';
 
 const EMERALD = '#1C8F5A';
 const CRIMSON = '#D93B30';
@@ -82,6 +84,7 @@ export class WorkoutFlow {
     this.usedSim = false;
     this.startedAt = null;
     this.cueLog = [];
+    this.snap = null; // best clean position of the session, for before/after
   }
 
   get needsConfirm() {
@@ -117,7 +120,7 @@ export class WorkoutFlow {
           <button class="icon-btn" data-act="exit" title="Back to plan">${icon('arrow-left')}</button>
           <div>
             <div class="text-sm muted mb-1">${escapeHtml(this.patient.name)}, ${escapeHtml(this.ex.region.toLowerCase())} rehab</div>
-            <h2 class="section-title">${escapeHtml(this.ex.name)} <span class="muted font-semibold text-lg">· ${escapeHtml(this.ex.subtitle)}</span></h2>
+            <h2 class="section-title">${escapeHtml(this.ex.name)} <span class="muted font-semibold text-lg">${escapeHtml(this.ex.subtitle)}</span></h2>
           </div>
         </div>
         ${stepper(step)}
@@ -166,6 +169,7 @@ export class WorkoutFlow {
             </div>
             <div class="info-banner">${icon('info', 'mt-0.5')}<div><b>Safety gate:</b> if your pain is ${this.maxPain}/10 or higher, the camera workout locks and your PT student (${escapeHtml(this.patient.clinician)}) is alerted automatically.</div></div>
             <div class="text-sm muted leading-relaxed">${escapeHtml(this.patient.prescription.notes || '')}</div>
+            <label class="check" style="align-items:flex-start"><input type="checkbox" data-keep ${store.settings.keepPhotos ? 'checked' : ''} /> <span>Keep one photo of my best rep for before and after. Face blurred, stays on this device.</span></label>
           </div>
         </div>
       </div>`;
@@ -183,6 +187,7 @@ export class WorkoutFlow {
       },
     });
     this.bindExit();
+    this.el.querySelector('[data-keep]').addEventListener('change', (e) => store.saveSettings({ keepPhotos: e.target.checked }));
     this.el.querySelector('[data-act="continue"]').addEventListener('click', () => {
       const v = getVas();
       this.preVAS = v;
@@ -295,8 +300,8 @@ export class WorkoutFlow {
               <button class="btn btn-dark btn-sm" data-act="finish">${icon('flag')} Finish session</button>
             </div>
             <div class="sim-bar">
-              <span class="badge badge-violet">${icon('flask-conical')} Classroom Simulation Mode</span>
-              <span class="text-xs muted hidden md:inline">No webcam? Synthetic 33-landmark reps run through the same AI pipeline.</span>
+              <span class="badge badge-violet">${icon('flask-conical')} Classroom simulation</span>
+              <span class="text-xs muted hidden md:inline">No webcam? These reps go through the same checks as the camera.</span>
               <div class="flex-1"></div>
               <button class="btn btn-soft btn-sm" data-act="sim-good">${icon('check-circle-2')} Simulate Good Rep</button>
               <select class="select" style="width:auto;padding:7px 10px;font-size:.8rem" data-sim-error>
@@ -527,6 +532,7 @@ export class WorkoutFlow {
     const m = measure(this.exerciseId, world, img, this.params, this.trackingCtx());
     if (m.valid) this.lastRom = m.romJoints;
     this.engine.update(m, ts);
+    this.considerSnapshot(m, img, simulated, ts);
     const redJoints = new Set();
     this.engine.activeErrors.forEach((e) => e.joints.forEach((j) => redJoints.add(j)));
     if (ts < this.romFlashUntil) this.romFlashJoints.forEach((j) => redJoints.add(j));
@@ -554,6 +560,20 @@ export class WorkoutFlow {
     }
   }
 
+  /** Keeps the furthest clean position reached this session (and its photo, if the patient opted in). */
+  considerSnapshot(m, img, simulated, ts) {
+    if (!m.valid || this.engine.activeErrors.length || m.f < this.engine.cfg.minAttemptF) return;
+    if (this.snap && (m.f < this.snap.f + 1.5 || ts - this.snap.ts < 120)) return;
+    if (!simulated && img.some((p, i) => m.romJoints.includes(i) && (p.visibility ?? 1) < 0.5)) return;
+    const aspect = this.canvas.width / this.canvas.height;
+    this.snap = {
+      f: m.f, ts, angle: Math.round(m.angle), mode: simulated ? 'sim' : 'live',
+      side: m.side === 'left' || m.side === 'right' ? m.side : (this.patient.side === 'left' ? 'left' : 'right'),
+      pose: packPose(img, aspect),
+      photo: !simulated && store.settings.keepPhotos ? grabPhoto(this.video, img) : null,
+    };
+  }
+
   setBanner(tone, text, iconName) {
     const b = this.el.querySelector('[data-banner]');
     if (!b) return;
@@ -579,6 +599,7 @@ export class WorkoutFlow {
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(201, 206, 230, 0.06)';
       ctx.fillRect(0, H * 0.94, W, H * 0.06);
+      paintPerson(ctx, lm, W, H);
     }
     const P = (i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility ?? 1 });
     const lw = Math.max(3, W / 150);
@@ -791,33 +812,18 @@ export class WorkoutFlow {
       else if (ph < 0.8) k = 0.5 + 0.5 * Math.cos(((ph - 0.5) / 0.3) * Math.PI);
       else k = 0;
       const aspect = W / H;
-      const drawPose = (kk, alpha, color, width) => {
+      const drawPose = (kk, alpha) => {
         const w = exercisePose(this.exerciseId, kk, { side, peakScale });
         const img = projectToImage(w, { yawDeg: yaw, aspect, zoom: 0.5, offsetY: 0.02 });
-        ctx.globalAlpha = alpha;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.lineCap = 'round';
-        SKELETON.forEach(([a, b]) => {
-          ctx.beginPath();
-          // mirror horizontally to match the selfie view of the main stage
-          ctx.moveTo((1 - img[a].x) * W, img[a].y * H);
-          ctx.lineTo((1 - img[b].x) * W, img[b].y * H);
-          ctx.stroke();
-        });
-        const n = img[0];
-        ctx.beginPath();
-        ctx.arc((1 - n.x) * W, (n.y - 0.025) * H, H * 0.045, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+        paintPerson(ctx, img, W, H, { alpha, mirror: true });
       };
-      drawPose(1, 0.16, getComputedStyle(document.documentElement).getPropertyValue('--pine-3').trim() || '#2B6A5C', 3 * dpr);
-      drawPose(k, 1, getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#12261F', 4 * dpr);
+      drawPose(1, 0.18);
+      drawPose(k, 1);
       const css = getComputedStyle(document.documentElement);
       const inkC = css.getPropertyValue('--ink').trim() || '#12261F';
       ctx.fillStyle = inkC;
       ctx.font = `600 ${11 * dpr}px 'IBM Plex Sans Arabic', sans-serif`;
-      const label = k > 0.98 ? `HOLD ${this.params.holdSec}s` : ph < 0.3 ? 'RAISE / LOWER INTO POSITION' : ph < 0.8 && ph >= 0.5 ? 'RETURN SLOWLY' : 'START POSITION';
+      const label = k > 0.98 ? `Hold ${this.params.holdSec} s` : ph < 0.3 ? 'Move into position' : ph < 0.8 && ph >= 0.5 ? 'Return slowly' : 'Start position';
       ctx.fillText(label, 10 * dpr, 18 * dpr);
       this.refRaf = requestAnimationFrame(draw);
     };
@@ -891,6 +897,11 @@ export class WorkoutFlow {
       completed: e.correct >= this.params.sets * this.params.reps,
       reps: e.repLog.map((r) => ({ ok: r.ok, errors: r.errors, peak: Math.round(r.peakValue) })),
     });
+    if (this.snap) {
+      const { angle, side, pose, photo, mode: snapMode } = this.snap;
+      const rec = store.addRecord('snapshots', { patientId: this.patient.id, key: this.exerciseId, angle, side, pose, mode: snapMode, photo: !!photo, sessionId: session.id });
+      if (photo) savePhoto(rec.id, photo).catch(() => store.updateRecord('snapshots', rec.id, { photo: false }));
+    }
     store.addPainLog({ patientId: this.patient.id, value: post, type: 'post', sessionId: session.id, exerciseId: this.exerciseId });
     const flare = post - this.preVAS > 2;
     if (flare) {
@@ -914,16 +925,15 @@ export class WorkoutFlow {
     this.el.innerHTML = `
       <div class="fade-in">
         ${this.header(3)}
-        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon('trending-up', 'w-6 h-6')}</div><div><div class="t">PAIN FLARE-UP DETECTED</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} → ${s.postVAS}/10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ''}
+        ${flare ? `<div class="stop-banner mb-5" style="background:var(--warn)"><div class="icon-wrap">${icon('trending-up', 'w-6 h-6')}</div><div><div class="t">Your pain went up</div><div class="mt-1 opacity-95">Your pain rose by ${s.postVAS - s.preVAS} points (${s.preVAS} to ${s.postVAS} out of 10). Your PT student ${escapeHtml(this.patient.clinician)} has been notified. Rest and apply your usual flare-up plan.</div></div></div>` : ''}
         <div class="grid gap-5 lg:grid-cols-[340px_1fr]">
           <div class="card card-pad text-center">
-            
-            <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">FORM ACCURACY</div></div></div></div>
+            <div class="ring" style="--p:${s.accuracy};--c:${tone}"><div><div><div class="v" style="color:${tone}">${s.accuracy}%</div><div class="t">Form accuracy</div></div></div></div>
             <h3 class="text-xl font-bold mt-4">${headline}</h3>
             <div class="grid grid-cols-2 gap-3 mt-5">
               <div class="dose"><div class="v" style="color:var(--green)">${s.correct}</div><div class="l">Correct reps</div></div>
               <div class="dose"><div class="v" style="color:var(--red)">${s.incorrect}</div><div class="l">Incorrect</div></div>
-              <div class="dose"><div class="v">${s.preVAS} → ${s.postVAS}</div><div class="l">Pain VAS</div></div>
+              <div class="dose"><div class="v">${s.preVAS} to ${s.postVAS}</div><div class="l">Pain VAS</div></div>
               <div class="dose"><div class="v">${fmtDuration(s.durationSec)}</div><div class="l">Duration</div></div>
             </div>
             <div class="text-xs muted mt-3">Effort ${s.rpe}/5. ${s.mode === 'live' ? 'Live webcam tracking' : s.mode === 'sim' ? 'Simulation mode' : 'Live and simulation'}. ${s.completed ? 'Full prescription completed' : `${s.correct}/${s.targetReps} target reps`}</div>
@@ -939,6 +949,7 @@ export class WorkoutFlow {
             }).join('')}</div>` : `<div class="empty">${icon('award')}<div class="font-semibold ">Zero compensations detected</div><div>Every attempt stayed within clinical tolerances.</div></div>`}
             <div class="divider"></div>
             <div class="flex flex-wrap gap-2 justify-end">
+              <button class="btn btn-ghost" data-act="compare">${icon('columns-2')} Before and after</button>
               <button class="btn btn-ghost" data-act="progress">${icon('line-chart')} View my progress</button>
               <button class="btn btn-primary" data-act="done">${icon('check')} Back to today's plan</button>
             </div>
@@ -947,6 +958,7 @@ export class WorkoutFlow {
       </div>`;
     refreshIcons(this.el);
     this.el.querySelectorAll('[data-act="exit"],[data-act="done"]').forEach((b) => b.addEventListener('click', () => this.onExit()));
+    this.el.querySelector('[data-act="compare"]').addEventListener('click', () => this.onExit('compare'));
     this.el.querySelector('[data-act="progress"]').addEventListener('click', () => this.onExit('progress'));
     if (s.accuracy >= 70 && !flare) celebrate();
     voice.say(this.lang === 'ar' ? `دقة أدائك ${s.accuracy} في المية` : `Session saved. Form accuracy ${s.accuracy} percent.`, { priority: 'high', key: 'summary', cooldownMs: 0, lang: this.lang });

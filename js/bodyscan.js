@@ -53,12 +53,15 @@ export function measureFrontView(p) {
     const off = (h.x + (a.x - h.x) * t - k.x) * sg; // positive = knee inside the hip-ankle line
     return deg(Math.atan2(off, k.y - h.y)) + deg(Math.atan2(off, a.y - k.y));
   };
+  const kneeL = knee(p[23], p[25], p[27], 1); const kneeR = knee(p[24], p[26], p[28], -1);
+  // A lunge, a squat or a wide stance is not a standing posture, so its angles would mean nothing.
+  if (Math.max(Math.abs(kneeL), Math.abs(kneeR)) > 30 || Math.abs(p[27].x - p[28].x) > wide * 1.8) return { ok: false, why: 'Stand up straight with your feet under your hips' };
   return {
     ok: true,
     values: {
       head: level(p[7], p[8]), shoulders: level(p[11], p[12]), pelvis: level(p[23], p[24]),
       trunk: deg(Math.atan2(sh.x - hip.x, hip.y - sh.y)), // positive = leaning to their left
-      kneeL: knee(p[23], p[25], p[27], 1), kneeR: knee(p[24], p[26], p[28], -1),
+      kneeL, kneeR,
     },
   };
 }
@@ -326,7 +329,7 @@ function mountStage(area, host, patient, view, base) {
       if (now - t0 > GIVE_UP_SEC * 1000) {
         stopped = true; cancelAnimationFrame(raf); stopCamera(video);
         mountStage(area, host, patient, view, base);
-        area.querySelector('[data-err]').textContent = `I couldn't get a clear ${front ? 'full-body' : 'side'} view. Move the laptop further away, turn on a light in front of you, and try again.`;
+        area.querySelector('[data-err]').textContent = `I couldn't get a clear ${front ? 'full-body' : 'side'} view. ${front ? 'Stand up straight with your feet under your hips, move' : 'Move'} the laptop further away, turn on a light in front of you, and try again.`;
       }
     };
     loop();

@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.1.3";
+  var APP_VERSION = "3.1.4";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -1815,6 +1815,9 @@
       const off = (h.x + (a.x - h.x) * t - k.x) * sg;
       return deg(Math.atan2(off, k.y - h.y)) + deg(Math.atan2(off, a.y - k.y));
     };
+    const kneeL = knee(p[23], p[25], p[27], 1);
+    const kneeR = knee(p[24], p[26], p[28], -1);
+    if (Math.max(Math.abs(kneeL), Math.abs(kneeR)) > 30 || Math.abs(p[27].x - p[28].x) > wide * 1.8) return { ok: false, why: "Stand up straight with your feet under your hips" };
     return {
       ok: true,
       values: {
@@ -1823,8 +1826,8 @@
         pelvis: level(p[23], p[24]),
         trunk: deg(Math.atan2(sh.x - hip.x, hip.y - sh.y)),
         // positive = leaning to their left
-        kneeL: knee(p[23], p[25], p[27], 1),
-        kneeR: knee(p[24], p[26], p[28], -1)
+        kneeL,
+        kneeR
       }
     };
   }
@@ -2156,7 +2159,7 @@
           cancelAnimationFrame(raf);
           stopCamera(video);
           mountStage(area, host2, patient, view2, base);
-          area.querySelector("[data-err]").textContent = `I couldn't get a clear ${front ? "full-body" : "side"} view. Move the laptop further away, turn on a light in front of you, and try again.`;
+          area.querySelector("[data-err]").textContent = `I couldn't get a clear ${front ? "full-body" : "side"} view. ${front ? "Stand up straight with your feet under your hips, move" : "Move"} the laptop further away, turn on a light in front of you, and try again.`;
         }
       };
       loop();
@@ -5369,9 +5372,9 @@
     { label: "severe pain", re: /\b(severe|unbearable|excruciating|intense|worst)\s+(\w+\s+)?pain\b/i },
     { label: "numbness", re: /\bnumb(ness)?\b/i },
     { label: "tingling / pins and needles", re: /\btingl(e|ing|y)\b|pins\s+and\s+needles/i },
-    { label: "electric shock sensation", re: /\belectric(al)?\b|\bshock(s|ing)?\b|\bzap(s|ping)?\b/i },
+    { label: "electric shock sensation", re: /\belectric(al)?\b(?!\s+(\w+\s+)?(pad|blanket|heater|bike|scooter|massager|toothbrush|chair|kettle|fan|car)\b)|\bshock(s|ing)?\b|\bzap(s|ping)?\b/i },
     { label: "sudden swelling", re: /\b(sudden(ly)?|rapid|new|massive)\s+(\w+\s+)?(swell(ing|ed)?|swollen)\b|\bswollen\s+(suddenly|fast|a lot)\b|\bswelled\s+up\b/i },
-    { label: "joint locking / giving way", re: /\b(lock(ed|ing|s)?|gave\s+way|giving\s+way|buckl(ed|ing|es))\b/i },
+    { label: "joint locking / giving way", re: /\b(lock(ed|ing|s)?(?!\s+(the|my|a|our)?\s*(door|gate|phone|screen|car|house|app|account)\b)|gave\s+way|giving\s+way|buckl(ed|ing|es))\b/i },
     { label: "dizziness / fainting", re: /\b(dizz(y|iness)|light[-\s]?headed|faint(ed|ing)?|vertigo|passed\s+out|blacked\s+out)\b/i },
     { label: "chest pain / breathing difficulty", re: /\bchest\s+(pain|tight(ness)?|pressure)\b|short(ness)?\s+of\s+breath|can'?t\s+breathe|difficulty\s+breathing/i },
     { label: "heard a pop / tear", re: /\b(heard|felt)\s+(a\s+)?(pop|snap|crack|tear)\b/i },
@@ -5379,14 +5382,14 @@
     { label: "sudden weakness / loss of control", re: /\b(sudden(ly)?\s+weak(ness)?|can'?t\s+(move|feel|lift)|lost\s+(control|strength|feeling)|bladder|bowel)\b/i },
     { label: "fever with joint pain", re: /\b(fever|feverish|chills)\b/i },
     { label: "unable to bear weight", re: /\b(can'?t|cannot|can\s+not|unable\s+to)\s+(put|bear|take|stand)\s+(any\s+)?(weight|on\s+it)\b|\bcan'?t\s+(walk|stand)\b/i },
-    { label: "marked swelling", re: /\b(very|really|badly|so|extremely|hugely|super)\s+swollen\b|\bswollen\s+like\b/i },
+    { label: "marked swelling", re: /\b(very|really|badly|so|extremely|hugely|super)\s+swollen\b|\b(is|are|looks?|feels?|got|gets|getting)\s+(?!not\b)(\w+\s+)?swollen\b|\bswollen\s+like\b/i },
     { label: "recent fall or injury", re: /\b(fell|had\s+a\s+fall|after\s+a\s+fall|since\s+(the|my)\s+fall|accident|crash|got\s+hit|was\s+hit)\b/i },
     // Arabic (Egyptian + MSA)
     { label: "\u062A\u0646\u0645\u064A\u0644 (numbness)", re: /تن?م[يى]ل|تنمل|منمل|مخدر|خدر|مش\s*حاسس\s*(بإيدي|بايدي|برجلي|بصوابعي)/ },
     { label: "\u0643\u0647\u0631\u0628\u0627 (electric shock)", re: /كهربا|كهرباء|كهربة|زي\s*الكهربا|صاعق/ },
     { label: "\u0648\u0631\u0645 \u0645\u0641\u0627\u062C\u0626 (sudden swelling)", re: /ورم\s*مفاجئ|ورم\s*فجأة|ورمت\s*فجأة|انتفاخ\s*مفاجئ|اتورمت|ورم\s*جامد|ورم/ },
     { label: "\u0623\u0644\u0645 \u062D\u0627\u062F (sharp pain)", re: /(ألم|الم|وجع)\s*(حاد|جامد|شديد|فظيع|مش\s*طبيعي|بشع)|بيشكشك|زي\s*السكينة|وجع\s*نار/ },
-    { label: "\u062F\u0648\u062E\u0629 (dizziness)", re: /دوخة|دوخه|دايخ|دايخة|اغمى|إغماء|اغماء|زغللة/ },
+    { label: "\u062F\u0648\u062E\u0629 (dizziness)", re: /دوخة|دوخه|دوخت|بدوخ|بيدوخ|دوخان|دايخ|دايخة|اغمى|إغماء|اغماء|زغللة/ },
     { label: "\u0623\u0644\u0645 \u0641\u064A \u0627\u0644\u0635\u062F\u0631 (chest pain)", re: /(ألم|الم|وجع)\s*(في|ف)\s*(صدري|الصدر)|ضيق\s*(في\s*)?(التنفس|النفس)|مش\s*قادر\s*اتنفس|نهجان\s*جامد/ },
     { label: "\u0642\u0641\u0644 \u0627\u0644\u0645\u0641\u0635\u0644 (joint locking)", re: /قفلت|اتقفلت|مقفولة|ركبتي\s*وقعتني|خانتني|اتخلعت|طقت|طرقعت\s*جامد/ },
     { label: "\u0633\u062E\u0648\u0646\u064A\u0629 (fever)", re: /سخونية|سخونيه|حرارة\s*عالية|حمى/ },
@@ -5397,8 +5400,14 @@
   ];
   var NEGATORS_EN = /\b(no|not|never|without|don'?t|doesn'?t|didn'?t|isn'?t|aren'?t|wasn'?t|haven'?t|hasn'?t|zero)\b/i;
   var NEGATORS_AR = /(مفيش|مافيش|مش|ماعنديش|معنديش|من\s*غير|بدون|لا\s|ولا)/;
+  var CLAUSE_BREAK = /[.!?؟\n]|\b(but|however|although|except)\b|(^|\s)(بس|لكن|ولكن|غير\s+(إن|ان))(?=\s)|\S+[،,]\s*(عندي|حاسس|حاسة)(?=\s)/gi;
   function isNegated(text, index) {
-    const before = text.slice(Math.max(0, index - 28), index);
+    let before = text.slice(Math.max(0, index - 60), index);
+    const breaks = [...before.matchAll(CLAUSE_BREAK)];
+    if (breaks.length) {
+      const last = breaks[breaks.length - 1];
+      before = before.slice(last.index + last[0].length);
+    }
     const words = before.trim().split(/\s+/).slice(-4).join(" ");
     return NEGATORS_EN.test(words) || NEGATORS_AR.test(words);
   }

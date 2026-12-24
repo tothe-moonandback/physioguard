@@ -1,6 +1,6 @@
 // PhysioGuard service worker: makes the site installable and keeps the last good copy for offline use.
 // Network first, always: the saved copy is used only when the network fails, so an update is never hidden.
-const CACHE = 'physioguard-3.1.3';
+const CACHE = 'physioguard-3.1.4';
 const SHELL = ['./', 'styles.css', 'js/bundle.js', 'manifest.webmanifest', 'vendor/tailwind.js', 'vendor/chart.js', 'vendor/lucide.js', 'vendor/fonts/fonts.css', 'assets/icon-192.png', 'assets/favicon.svg'];
 const ROOT = new URL('./', self.location).pathname;
 

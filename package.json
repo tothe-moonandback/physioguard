@@ -1,6 +1,6 @@
 {
   "name": "physioguard",
-  "version": "3.1.3",
+  "version": "3.1.4",
   "private": true,
   "description": "PhysioGuard - MSA PT home rehab pose coach, safety chatbot and clinician dashboard (CS100x)",
   "scripts": {

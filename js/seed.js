@@ -241,7 +241,7 @@ export function buildSeedState() {
   // ---- v2 demo data: a new self check-up, weekly check-ins, pain maps, lessons, a posture scan ----
   const ago = (days, h = 10) => { const d = new Date(now.getTime() - days * 86400000); d.setHours(h, 15, 0, 0); return d.toISOString(); };
   patients.push({
-    id: 'pt_laila', code: 'MSA-L4SQ', name: 'Laila', age: 29, sex: 'Female',
+    id: 'pt_laila', code: 'MSA-L4SQ', name: 'Mariam', age: 29, sex: 'Female',
     condition: 'Self check-up: shoulder, possible rotator cuff related shoulder pain (impingement)', side: 'right',
     clinician: 'Awaiting PT review', clinicianRole: '', avatarColor: '#2760D1', source: 'self', createdAt: ago(1, 20),
     prescription: { maxPain: 5, notes: 'Starter program from the self check-up. A PT will review and adjust it.', exercises: [
@@ -294,25 +294,24 @@ export function buildSeedState() {
   return { ...state, ...demoPictures(state), practicals: [] };
 }
 
-/** Demo names written by earlier versions, updated in saved workspaces. Any other name stays as it is. */
+/** Demo names as first shipped or as v3.1.0 wrote them, updated in saved workspaces. A name a person typed stays. */
 const DEMO_NAMES = {
-  pt_omar: { from: /^(Omar|M[a-z]{4}m) Khaled$/, name: 'Adham', sex: 'Male' },
-  pt_salma: { from: /^(Salma|M[a-z]{4}m) Hassan$/, name: 'Salma', sex: 'Female' },
-  pt_youssef: { from: /^(Youssef|M[a-z]{4}m) Adel$/, name: 'Youssef', sex: 'Male' },
-  pt_laila: { from: /^(Laila Samir|M[a-z]{4}m( Samir)?)$/, name: 'Laila', sex: 'Female' },
+  pt_omar: { from: ['Omar Khaled', 'Mariam Khaled'], name: 'Adham', sex: 'Male' },
+  pt_salma: { from: ['Salma Hassan', 'Mariam Hassan'], name: 'Salma', sex: 'Female' },
+  pt_youssef: { from: ['Youssef Adel', 'Mariam Adel'], name: 'Youssef', sex: 'Male' },
+  pt_laila: { from: ['Laila Samir', 'Mariam Samir'], name: 'Mariam', sex: 'Female' },
 };
-const DEMO_STAFF = [[/^M[a-z]{4}m El-Sayed$/, 'Nour El-Sayed'], [/^M[a-z]{4}m Mostafa$/, 'Karim Mostafa'], [/^M[a-z]{4}m Farouk$/, 'Hana Farouk']];
-const staffName = (name) => DEMO_STAFF.find(([re]) => re.test(name || ''))?.[1] || name;
+const DEMO_STAFF = { 'Mariam El-Sayed': 'Nour El-Sayed', 'Mariam Mostafa': 'Karim Mostafa', 'Mariam Farouk': 'Hana Farouk' };
 export function renameOldDemo(state) {
   (state.patients || []).forEach((p) => {
     const d = DEMO_NAMES[p.id];
     if (!d) return;
-    if (d.from.test(p.name)) { p.name = d.name; p.sex = d.sex; }
-    p.clinician = staffName(p.clinician);
+    if (d.from.includes(p.name)) { p.name = d.name; p.sex = d.sex; }
+    if (DEMO_STAFF[p.clinician]) p.clinician = DEMO_STAFF[p.clinician];
   });
-  (state.alerts || []).forEach((a) => { if (String(a.id).startsWith('alert_seed') && a.reviewer) a.reviewer = staffName(a.reviewer); });
+  (state.alerts || []).forEach((a) => { if (String(a.id).startsWith('alert_seed') && DEMO_STAFF[a.reviewer]) a.reviewer = DEMO_STAFF[a.reviewer]; });
   (state.chats?.pt_salma || []).forEach((m) => {
-    if (String(m.id).startsWith('msg_seed')) m.text = m.text.replace('Hi Salma,', 'Hello,').replace(/\S+ Mostafa/, 'Karim Mostafa');
+    if (String(m.id).startsWith('msg_seed')) m.text = m.text.replace('Hi Salma,', 'Hello,').replace('Mariam Mostafa', 'Karim Mostafa');
   });
 }
 

@@ -118,7 +118,7 @@ function renderHome(body) {
   };
   body.innerHTML = `
     <div class="pr-start">
-      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student)}" autocomplete="off" placeholder="e.g. Mariam" /></div>
+      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student)}" autocomplete="off" placeholder="e.g. Laila" /></div>
       <fieldset class="pr-src"><legend class="label">Patient</legend>
         <label class="check"><input type="radio" name="src" value="figure" ${source === 'figure' ? 'checked' : ''}/> Drawn patient</label>
         <label class="check"><input type="radio" name="src" value="camera" ${source === 'camera' ? 'checked' : ''}/> A classmate on camera</label>

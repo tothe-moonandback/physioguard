@@ -225,7 +225,7 @@ Before: **Settings → Reset demo data**, volume up, and open the app in two win
 - **Download the app** (top of every page, and in Settings) installs PhysioGuard on the home screen. On Android, Chrome shows its real install prompt. Apple gives websites no install call, so the iPhone button opens a three-step guide.
 - `sw.js` always asks the network first and uses its saved copy only offline, so a new version shows on the next open. When you release, change the version in `js/config.js`, `package.json` and `CACHE` in `sw.js`.
 - On phones only the middle column scrolls. Pinch zoom is off.
-- Mariam is the example name in the sign-in and form fields. Nobody is greeted by name until they sign in, then the greeting uses the name on their account.
+- Laila is the example name in the sign-in and form fields. Nobody is greeted by name until they sign in, then the greeting uses the name on their account.
 - Every section opens with content before a check-up. Learn, Body scan and Desk posture work straight away. Pain map, Progress, Before and after, Check-ins and Rewards show a labelled example that is built in memory and never saved. What a visitor saves moves to their record after the check-up.
 
 ## 5. Using the evaluation logger for your report

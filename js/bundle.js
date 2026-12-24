@@ -1,6 +1,6 @@
 (() => {
   // js/config.js
-  var APP_VERSION = "3.1.4";
+  var APP_VERSION = "3.1.5";
   var MEDIAPIPE_VERSION = "1.4.0";
   var CDN_BUNDLE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
   var CDN_WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
@@ -2673,7 +2673,7 @@
     patients.push({
       id: "pt_laila",
       code: "MSA-L4SQ",
-      name: "Mariam",
+      name: "Laila",
       age: 29,
       sex: "Female",
       condition: "Self check-up: shoulder, possible rotator cuff related shoulder pain (impingement)",
@@ -2745,27 +2745,28 @@
     return { ...state, ...demoPictures(state), practicals: [] };
   }
   var DEMO_NAMES = {
-    pt_omar: { from: ["Omar Khaled", "Mariam Khaled"], name: "Adham", sex: "Male" },
-    pt_salma: { from: ["Salma Hassan", "Mariam Hassan"], name: "Salma", sex: "Female" },
-    pt_youssef: { from: ["Youssef Adel", "Mariam Adel"], name: "Youssef", sex: "Male" },
-    pt_laila: { from: ["Laila Samir", "Mariam Samir"], name: "Mariam", sex: "Female" }
+    pt_omar: { from: /^(Omar|M[a-z]{4}m) Khaled$/, name: "Adham", sex: "Male" },
+    pt_salma: { from: /^(Salma|M[a-z]{4}m) Hassan$/, name: "Salma", sex: "Female" },
+    pt_youssef: { from: /^(Youssef|M[a-z]{4}m) Adel$/, name: "Youssef", sex: "Male" },
+    pt_laila: { from: /^(Laila Samir|M[a-z]{4}m( Samir)?)$/, name: "Laila", sex: "Female" }
   };
-  var DEMO_STAFF = { "Mariam El-Sayed": "Nour El-Sayed", "Mariam Mostafa": "Karim Mostafa", "Mariam Farouk": "Hana Farouk" };
+  var DEMO_STAFF = [[/^M[a-z]{4}m El-Sayed$/, "Nour El-Sayed"], [/^M[a-z]{4}m Mostafa$/, "Karim Mostafa"], [/^M[a-z]{4}m Farouk$/, "Hana Farouk"]];
+  var staffName = (name) => DEMO_STAFF.find(([re2]) => re2.test(name || ""))?.[1] || name;
   function renameOldDemo(state) {
     (state.patients || []).forEach((p) => {
       const d = DEMO_NAMES[p.id];
       if (!d) return;
-      if (d.from.includes(p.name)) {
+      if (d.from.test(p.name)) {
         p.name = d.name;
         p.sex = d.sex;
       }
-      if (DEMO_STAFF[p.clinician]) p.clinician = DEMO_STAFF[p.clinician];
+      p.clinician = staffName(p.clinician);
     });
     (state.alerts || []).forEach((a) => {
-      if (String(a.id).startsWith("alert_seed") && DEMO_STAFF[a.reviewer]) a.reviewer = DEMO_STAFF[a.reviewer];
+      if (String(a.id).startsWith("alert_seed") && a.reviewer) a.reviewer = staffName(a.reviewer);
     });
     (state.chats?.pt_salma || []).forEach((m) => {
-      if (String(m.id).startsWith("msg_seed")) m.text = m.text.replace("Hi Salma,", "Hello,").replace("Mariam Mostafa", "Karim Mostafa");
+      if (String(m.id).startsWith("msg_seed")) m.text = m.text.replace("Hi Salma,", "Hello,").replace(/\S+ Mostafa/, "Karim Mostafa");
     });
   }
   function demoPictures(state) {
@@ -5307,8 +5308,8 @@
         <button class="btn btn-google" data-google ${ready ? "" : "disabled"}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Continue with Google</button>
         <div class="or-rule">or with email</div>
         <form class="flex flex-col gap-3" data-form>
-          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" placeholder="e.g. Mariam" /></div>
-          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" placeholder="mariam@example.com" required /></div>
+          <div class="field" data-name-field hidden><label class="label" for="au-name">Name</label><input id="au-name" class="input" data-name autocomplete="name" placeholder="e.g. Laila" /></div>
+          <div class="field"><label class="label" for="au-email">Email</label><input id="au-email" class="input" type="email" data-email autocomplete="email" placeholder="laila@example.com" required /></div>
           <div class="field"><label class="label" for="au-pass">Password</label><input id="au-pass" class="input" type="password" data-pass autocomplete="current-password" minlength="6" required /></div>
           <button class="btn btn-primary btn-lg" type="submit" data-submit ${ready ? "" : "disabled"}>Sign in</button>
         </form>
@@ -6289,7 +6290,7 @@ Anything medical or program changes go through ${clin}.`
       normal: "Your movement looks within the usual range. That is good news. Pain can still come from the causes above, so a physiotherapist check is the best next step. You can still learn and track your pain here.",
       referral: "Back and neck pain can't be tested safely with this camera yet. Most cases get better with staying active and a guided program. Please book a physiotherapy assessment so they can pick the right exercises.",
       nameQ: "What should we call you? Your PT will see this name.",
-      namePh: "e.g. Mariam",
+      namePh: "e.g. Laila",
       save: "Save and see my plan",
       goPlan: "Open my plan",
       learn: "Open Learn",
@@ -6333,7 +6334,7 @@ Anything medical or program changes go through ${clin}.`
       normal: "\u062D\u0631\u0643\u062A\u0643 \u0641\u064A \u0627\u0644\u0645\u0639\u062F\u0644 \u0627\u0644\u0637\u0628\u064A\u0639\u064A\u060C \u0648\u062F\u064A \u062D\u0627\u062C\u0629 \u0643\u0648\u064A\u0633\u0629. \u0628\u0633 \u0627\u0644\u0648\u062C\u0639 \u0645\u0645\u0643\u0646 \u064A\u0643\u0648\u0646 \u0645\u0646 \u0627\u0644\u0623\u0633\u0628\u0627\u0628 \u0627\u0644\u0644\u064A \u0641\u0648\u0642\u060C \u0641\u0623\u062D\u0633\u0646 \u062E\u0637\u0648\u0629 \u0625\u0646\u0643 \u062A\u0643\u0634\u0641 \u0639\u0646\u062F \u0623\u062E\u0635\u0627\u0626\u064A \u0639\u0644\u0627\u062C \u0637\u0628\u064A\u0639\u064A. \u0648\u062A\u0642\u062F\u0631 \u062A\u062A\u0639\u0644\u0645 \u0648\u062A\u062A\u0627\u0628\u0639 \u0648\u062C\u0639\u0643 \u0647\u0646\u0627.",
       referral: "\u0648\u062C\u0639 \u0627\u0644\u0636\u0647\u0631 \u0648\u0627\u0644\u0631\u0642\u0628\u0629 \u0645\u0634 \u0647\u064A\u0646\u0641\u0639 \u0646\u062E\u062A\u0628\u0631\u0647 \u0628\u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627 \u0628\u0623\u0645\u0627\u0646 \u0644\u0633\u0647. \u0623\u063A\u0644\u0628 \u0627\u0644\u062D\u0627\u0644\u0627\u062A \u0628\u062A\u062A\u062D\u0633\u0646 \u0628\u0627\u0644\u062D\u0631\u0643\u0629 \u0648\u0628\u0631\u0646\u0627\u0645\u062C \u0645\u0638\u0628\u0648\u0637. \u0627\u062D\u062C\u0632 \u0643\u0634\u0641 \u0639\u0644\u0627\u062C \u0637\u0628\u064A\u0639\u064A \u0639\u0634\u0627\u0646 \u064A\u062D\u062F\u062F\u0648\u0644\u0643 \u0627\u0644\u062A\u0645\u0627\u0631\u064A\u0646 \u0627\u0644\u0635\u062D.",
       nameQ: "\u0646\u0646\u0627\u062F\u064A\u0643 \u0628\u0625\u064A\u0647\u061F \u0627\u0644\u0623\u062E\u0635\u0627\u0626\u064A \u0647\u064A\u0634\u0648\u0641 \u0627\u0644\u0627\u0633\u0645 \u062F\u0647.",
-      namePh: "\u0645\u062B\u0644\u0627: \u0645\u0631\u064A\u0645",
+      namePh: "\u0645\u062B\u0644\u0627: \u0644\u064A\u0644\u0649",
       save: "\u0627\u062D\u0641\u0638 \u0648\u0634\u0648\u0641 \u0628\u0631\u0646\u0627\u0645\u062C\u064A",
       goPlan: "\u0627\u0641\u062A\u062D \u0628\u0631\u0646\u0627\u0645\u062C\u064A",
       learn: "\u0627\u0641\u062A\u062D \u0627\u0644\u062A\u0639\u0644\u0645",
@@ -9368,7 +9369,7 @@ Anything medical or program changes go through ${clin}.`
     };
     body.innerHTML = `
     <div class="pr-start">
-      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student3)}" autocomplete="off" placeholder="e.g. Mariam" /></div>
+      <div class="field"><label class="label" for="pr-name">Student name</label><input id="pr-name" class="input" data-student value="${escapeHtml(student3)}" autocomplete="off" placeholder="e.g. Laila" /></div>
       <fieldset class="pr-src"><legend class="label">Patient</legend>
         <label class="check"><input type="radio" name="src" value="figure" ${source === "figure" ? "checked" : ""}/> Drawn patient</label>
         <label class="check"><input type="radio" name="src" value="camera" ${source === "camera" ? "checked" : ""}/> A classmate on camera</label>
@@ -10089,7 +10090,7 @@ Anything medical or program changes go through ${clin}.`
             </select>
           </div>
           <div class="grid gap-4 md:grid-cols-6">
-            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Mariam" /></div>
+            <div class="field md:col-span-3"><label class="label">Full name *</label><input class="input" name="name" required value="${val(p?.name)}" placeholder="e.g. Laila" /></div>
             <div class="field"><label class="label">Age</label><input class="input" name="age" type="number" min="5" max="110" value="${val(p?.age)}" /></div>
             <div class="field md:col-span-2"><label class="label">Sex</label><select class="select" name="sex">${["Female", "Male"].map((s) => `<option ${p?.sex === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
             <div class="field md:col-span-4"><label class="label">Condition / diagnosis (documented by clinician)</label><input class="input" name="condition" value="${val(p?.condition)}" placeholder="e.g. Post-op ACL reconstruction, week 6" /></div>
